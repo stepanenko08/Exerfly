@@ -20,7 +20,21 @@ EXERFLY.LANG.sk = {
     play: 'Prehrať', pause: 'Pozastaviť', speed: 'Rýchlosť', glow: 'Zvýrazniť svaly', phase: 'Fáza pohybu', inhale: 'nádych', exhale: 'výdych', breatheSteady: 'dýchajte plynulo', breath: 'Dýchanie',
     view: 'Pohľad', views: { auto: 'Prehľad', front: 'Spredu', side: 'Zboku', back: 'Zozadu' },
     character: 'Postava', male: 'Muž', female: 'Žena',
-    darkMode: 'Tmavý režim', loading3d: 'Načítavam 3D', favorites: 'Obľúbené', addFav: 'Do obľúbených', inFav: 'V obľúbených', removeFav: 'Odstrániť z obľúbených', favEmptyTitle: 'Zatiaľ nemáš obľúbené', favEmptyHint: 'Ťukni na srdiečko pri cviku a uložíš si ho sem.', share: 'Zdieľať', linkCopied: 'Odkaz skopírovaný', prevEx: 'Predchádzajúci', nextEx: 'Ďalší', exNav: 'Ďalšie cviky', keysHint: 'medzerník — pauza', showResults: 'Zobraziť', collapseFilters: 'Zavrieť filtre', collapse: 'Zbaliť menu', expand: 'Rozbaliť menu', language: 'Jazyk', open: 'Otvoriť'
+    darkMode: 'Tmavý režim', loading3d: 'Načítavam 3D', favorites: 'Obľúbené', addFav: 'Do obľúbených', inFav: 'V obľúbených', removeFav: 'Odstrániť z obľúbených', favEmptyTitle: 'Zatiaľ nemáš obľúbené', favEmptyHint: 'Ťukni na srdiečko pri cviku a uložíš si ho sem.', share: 'Zdieľať', linkCopied: 'Odkaz skopírovaný', prevEx: 'Predchádzajúci', nextEx: 'Ďalší', exNav: 'Ďalšie cviky', keysHint: 'medzerník — pauza', showResults: 'Zobraziť', collapseFilters: 'Zavrieť filtre', collapse: 'Zbaliť menu', expand: 'Rozbaliť menu', language: 'Jazyk', open: 'Otvoriť',
+    acc: {
+      signInTitle: 'Prihlásenie', signUpTitle: 'Registrácia', resetTitle: 'Nové heslo', lead: 'Prihlás sa a obľúbené cviky budeš mať na všetkých zariadeniach.',
+      resetLead: 'Zadaj email a pošleme ti odkaz na nastavenie nového hesla.', google: 'Prihlásiť sa cez Google', or: 'alebo', name: 'Meno',
+      email: 'Email', password: 'Heslo', passHint: 'Aspoň 6 znakov', signIn: 'Prihlásiť sa',
+      signUp: 'Vytvoriť účet', forgot: 'Zabudnuté heslo?', resetSend: 'Poslať odkaz', resetSent: 'Email sme poslali na {email}. Skontroluj poštu aj priečinok spam.',
+      back: 'Späť na prihlásenie', guestNote: 'Bez prihlásenia sú obľúbené uložené len v tomto prehliadači.', loading: 'Pripájame sa…', failed: 'Nepodarilo sa pripojiť k účtu. Skontroluj internet a obnov stránku.',
+      retry: 'Obnoviť stránku', hello: 'Ahoj, {name}!', helloNoName: 'Ahoj!', profile: 'Profil',
+      save: 'Uložiť', saved: 'Uložené', viaGoogle: 'Prihlásenie cez Google', favCount: 'Cvikov v obľúbených',
+      openFav: 'Otvoriť obľúbené', soon: 'Čoskoro tu pribudnú tréningové predvoľby a denník.', signOut: 'Odhlásiť sa', signedOut: 'Odhlásenie prebehlo',
+      signedIn: 'Prihlásenie prebehlo', saveErr: 'Nepodarilo sa uložiť. Skontroluj internet.', busy: 'Chvíľu strpenia…', show: 'Zobraziť heslo',
+      hide: 'Skryť heslo', errInvalid: 'Nesprávny email alebo heslo.', errExists: 'Účet s týmto emailom už existuje — skús sa prihlásiť.', errWeak: 'Heslo je príliš krátke — aspoň 6 znakov.',
+      errEmail: 'Skontroluj email — vyzerá to na preklep.', errMany: 'Príliš veľa pokusov. Počkaj pár minút.', errNet: 'Chýba pripojenie na internet.', errPopup: 'Prehliadač zablokoval okno prihlásenia Google. Povoľ vyskakovacie okná pre túto stránku.',
+      errFill: 'Vyplň všetky polia.', errOther: 'Niečo sa pokazilo. Skús to znova.'
+    }
   },
   muscles: {
     chest: 'Prsné svaly', shoulders: 'Deltové svaly', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Predlaktia',

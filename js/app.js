@@ -34,9 +34,12 @@
     lang: LANGS.includes(store.get('exerfly-lang')) ? store.get('exerfly-lang') : DEFAULT_LANG,
     q: '', group: null, speed: 1, who: store.get('exerfly-character') === 'f' ? 'f' : 'm', glow: false, /* подсветка мышц в 3D временно выключена */ muscles: new Set(), equipment: new Set(), levels: new Set(), only3d: false, panel: false, tbCollapsed: null, favOnly: false
   };
-  /* избранное — в браузере, как тема и язык */
-  const FAV = new Set((() => { try { return JSON.parse(store.get('exerfly-fav') || '[]'); } catch (e) { return []; } })());
+  /* избранное: без входа — в браузере (как тема и язык), после входа — в аккаунте (js/account.js, Firebase) */
+  const localFav = () => { try { return JSON.parse(store.get('exerfly-fav') || '[]').filter(id => byId[id]); } catch (e) { return []; } };
+  const FAV = new Set(localFav());
   const saveFav = () => store.set('exerfly-fav', JSON.stringify([...FAV]));
+  /* состояние аккаунта: api появляется, когда загрузился Firebase */
+  const ACC = { api: null, failed: false, user: null, data: null, mode: 'in', busy: false, err: '', sent: '' };
   const HEART = '<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3s-7.6-4.6-9.2-9.4C1.7 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.3 0 5.5 3.1 4.4 6.4-1.6 4.8-9.2 9.4-9.2 9.4Z"/></svg>';
   function toast(msg) {
     let el = document.getElementById('toast');
@@ -127,9 +130,11 @@
     const nav = document.getElementById('nav');
     nav.setAttribute('aria-label', t.mainNav);
     nav.innerHTML = `<ul>
-        <li><a href="#" aria-current="page">${esc(t.navExercises)}</a></li>
-        ${[t.navPrograms, t.navQuiz, t.navProfile].map(x => `<li><span class="soon" aria-disabled="true">${esc(x)}<small>${esc(t.soon)}</small></span></li>`).join('')}
+        <li><a href="#" data-nav="ex">${esc(t.navExercises)}</a></li>
+        <li><a href="#account" data-nav="account" class="nav-acc">${ACC.user ? `<span class="ava" aria-hidden="true">${esc(initial())}</span>` : ''}${esc(t.navProfile)}</a></li>
+        ${[t.navPrograms, t.navQuiz].map(x => `<li><span class="soon" aria-disabled="true">${esc(x)}<small>${esc(t.soon)}</small></span></li>`).join('')}
       </ul>`;
+    syncNav();
     document.getElementById('skip').textContent = t.skip;
     document.getElementById('logo-link').setAttribute('aria-label', t.homeLabel);
     const md = document.querySelector('meta[name="description"]'); if (md) md.content = t.metaDesc;
@@ -157,7 +162,7 @@
     if (e.target.closest('#lang-btn')) { setMenu(document.getElementById('lang-menu').hidden, e.detail === 0); return; }
     const b = e.target.closest('[data-lang]'); if (!b) return;
     S.lang = b.dataset.lang; store.set('exerfly-lang', S.lang);
-    renderHeader(); route(true);
+    renderHeader(); if (isAccPage()) keepForm(renderAccount); else route(true);
     document.getElementById('lang-btn').focus();
   });
   langBox.addEventListener('keydown', e => {
@@ -430,7 +435,12 @@
     const on = FAV.has(ex.id), t = T(), name = exText(ex).name;
     return `<button type="button" class="${cls}" data-act="fav" data-v="${ex.id}" aria-pressed="${on}" aria-label="${esc((on ? t.removeFav : t.addFav) + ': ' + name)}" title="${esc(on ? t.removeFav : t.addFav)}">${HEART}${cls === 'fav-big' ? `<span>${esc(on ? t.inFav : t.addFav)}</span>` : ''}</button>`;
   }
-  function toggleFav(id) { FAV.has(id) ? FAV.delete(id) : FAV.add(id); saveFav(); }
+  function toggleFav(id) {
+    const on = !FAV.has(id);
+    on ? FAV.add(id) : FAV.delete(id);
+    if (ACC.user && ACC.api) ACC.api.setFav(id, on).catch(() => toast(T().acc.saveErr));
+    else saveFav();
+  }
 
   function toggle(set, v) { set.has(v) ? set.delete(v) : set.add(v); }
   function onCatalogAction(el) {
@@ -520,9 +530,7 @@
   function setupDetail(ex) {
     const t = T(), x = exText(ex);
     // избранное
-    const fb = app.querySelector('.fav-big');
-    fb.addEventListener('click', () => { toggleFav(ex.id); fb.outerHTML = favBtn(ex, 'fav-big'); setupFavBig(); });
-    function setupFavBig() { const b = app.querySelector('.fav-big'); b.focus({ preventScroll: true }); b.addEventListener('click', () => { toggleFav(ex.id); b.outerHTML = favBtn(ex, 'fav-big'); setupFavBig(); }); }
+    // избранное — общий обработчик ниже (кнопка .fav-big)
     // поделиться: системное меню на телефоне, иначе — копирование ссылки
     const shareBtn = document.getElementById('share');   // кнопка временно убрана
     if (shareBtn) shareBtn.addEventListener('click', async () => {
@@ -533,6 +541,13 @@
       toast(t.linkCopied);
     });
   }
+
+  /* большая кнопка «В избранное» на странице упражнения */
+  app.addEventListener('click', e => {
+    const b = e.target.closest('.fav-big'); if (!b || !byId[b.dataset.v]) return;
+    toggleFav(b.dataset.v); b.outerHTML = favBtn(byId[b.dataset.v], 'fav-big');
+    const nb = app.querySelector('.fav-big'); if (nb) nb.focus({ preventScroll: true });
+  });
 
   /* клавиши на странице упражнения: пробел — пауза, ← → — перемотка */
   document.addEventListener('keydown', e => {
@@ -771,11 +786,175 @@
     })(performance.now());
   }
 
+
+  /* ---------- личный кабинет ---------- */
+  const fill = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => o[k] != null ? o[k] : m);
+  const initial = () => { const u = ACC.user; const n = (u && (u.name || u.email)) || '?'; return n.trim().charAt(0).toUpperCase(); };
+  const isAccPage = () => location.hash.slice(1) === 'account';
+  function syncNav() {
+    const nav = document.getElementById('nav'); if (!nav) return;
+    const cur = isAccPage() ? 'account' : 'ex';
+    nav.querySelectorAll('[data-nav]').forEach(a => { if (a.dataset.nav === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  }
+  const GOOGLE_G = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  function authErr(e) {
+    const a = T().acc, c = (e && e.code) || '';
+    if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-login-credentials') return a.errInvalid;
+    if (c === 'auth/email-already-in-use') return a.errExists;
+    if (c === 'auth/weak-password' || c === 'auth/password-does-not-meet-requirements') return a.errWeak;
+    if (c === 'auth/invalid-email' || c === 'auth/missing-email') return a.errEmail;
+    if (c === 'auth/too-many-requests') return a.errMany;
+    if (c === 'auth/network-request-failed') return a.errNet;
+    if (c === 'auth/popup-blocked') return a.errPopup;
+    if (c === 'auth/missing-password') return a.errFill;
+    return a.errOther;
+  }
+  function renderAccount() {
+    const t = T(), a = t.acc, u = ACC.user;
+    document.title = t.navProfile + ' · Exerfly';
+    let body;
+    if (ACC.failed && !ACC.api) {
+      body = `<header class="acc-head"><h1 tabindex="-1">${esc(t.navProfile)}</h1></header>
+        <div class="box acc-card"><p class="acc-msg">${esc(a.failed)}</p><button type="button" class="btn" data-acc="reload">${esc(a.retry)}</button></div>`;
+    } else if (!ACC.api) {
+      body = `<header class="acc-head"><h1 tabindex="-1">${esc(t.navProfile)}</h1></header>
+        <div class="box acc-card"><p class="acc-msg acc-wait">${esc(a.loading)}</p></div>`;
+    } else if (!u) {
+      const m = ACC.mode, reset = m === 'reset';
+      const title = reset ? a.resetTitle : m === 'up' ? a.signUpTitle : a.signInTitle;
+      body = `<header class="acc-head"><p class="eyebrow">${esc(t.navProfile)}</p><h1 tabindex="-1">${esc(title)}</h1><p class="lead">${esc(reset ? a.resetLead : a.lead)}</p></header>
+        <div class="box acc-card">
+          ${reset ? '' : `<div class="seg acc-tabs" role="group" aria-label="${esc(t.navProfile)}">
+            <button type="button" data-acc="in" aria-pressed="${m === 'in'}">${esc(a.signInTitle)}</button>
+            <button type="button" data-acc="up" aria-pressed="${m === 'up'}">${esc(a.signUpTitle)}</button>
+          </div>
+          <button type="button" class="btn g-btn" data-acc="google" ${ACC.busy ? 'disabled' : ''}>${GOOGLE_G}<span>${esc(a.google)}</span></button>
+          <div class="acc-or" aria-hidden="true"><span>${esc(a.or)}</span></div>`}
+          <form id="acc-form" class="acc-form" novalidate>
+            ${m === 'up' ? `<label class="fld"><span>${esc(a.name)}</span><input name="name" type="text" autocomplete="name" maxlength="40" required></label>` : ''}
+            <label class="fld"><span>${esc(a.email)}</span><input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="120" required></label>
+            ${reset ? '' : `<label class="fld"><span>${esc(a.password)}</span><span class="pw"><input name="password" type="password" autocomplete="${m === 'up' ? 'new-password' : 'current-password'}" minlength="6" maxlength="100" required ${m === 'up' ? 'aria-describedby="pw-hint"' : ''}><button type="button" class="pw-eye" data-acc="eye" aria-pressed="false" aria-label="${esc(a.show)}" title="${esc(a.show)}">${EYE}</button></span>
+              ${m === 'up' ? `<small class="fld-hint" id="pw-hint">${esc(a.passHint)}</small>` : ''}</label>`}
+            <p class="acc-err" id="acc-err" role="alert">${esc(ACC.err)}</p>
+            ${ACC.sent ? `<p class="acc-ok" role="status">${esc(fill(a.resetSent, { email: ACC.sent }))}</p>` : ''}
+            <button type="submit" class="btn btn-primary" ${ACC.busy ? 'disabled' : ''}>${esc(ACC.busy ? a.busy : reset ? a.resetSend : m === 'up' ? a.signUp : a.signIn)}</button>
+          </form>
+          ${m === 'in' ? `<button type="button" class="linkbtn acc-link" data-acc="reset">${esc(a.forgot)}</button>` : ''}
+          ${reset ? `<button type="button" class="linkbtn acc-link" data-acc="in"><span aria-hidden="true">←</span> ${esc(a.back)}</button>` : ''}
+        </div>
+        <p class="acc-note">${esc(a.guestNote)}</p>`;
+    } else {
+      const name = u.name || '';
+      body = `<header class="acc-head acc-hello"><span class="ava big" aria-hidden="true">${esc(initial())}</span>
+          <div><p class="eyebrow">${esc(a.profile)}</p><h1 tabindex="-1">${esc(name ? fill(a.hello, { name }) : a.helloNoName)}</h1></div></header>
+        <div class="acc-grid">
+          <section class="box acc-card">
+            <h2>${esc(a.profile)}</h2>
+            <form id="acc-name" class="acc-form">
+              <label class="fld"><span>${esc(a.name)}</span><span class="row"><input name="name" type="text" autocomplete="name" maxlength="40" value="${esc(name)}"><button type="submit" class="btn">${esc(a.save)}</button></span></label>
+            </form>
+            <div class="fld"><span>${esc(a.email)}</span><p class="acc-val">${esc(u.email)}</p>${u.google ? `<p class="acc-via">${GOOGLE_G}${esc(a.viaGoogle)}</p>` : ''}</div>
+            <button type="button" class="btn acc-out" data-acc="out">${esc(a.signOut)}</button>
+          </section>
+          <section class="box acc-card">
+            <h2>${esc(t.favorites)}</h2>
+            <p class="acc-stat"><b>${FAV.size}</b><span>${esc(a.favCount)}</span></p>
+            <button type="button" class="btn" data-acc="fav">${HEART}<span>${esc(a.openFav)}</span></button>
+            <p class="acc-soon">${esc(a.soon)}</p>
+          </section>
+        </div>`;
+    }
+    app.innerHTML = `<div class="wrap acc">
+      <nav class="crumbs" aria-label="${esc(t.breadcrumbs)}"><a class="back" href="#"><span aria-hidden="true">←</span> ${esc(t.backToAll)}</a></nav>
+      ${body}</div>`;
+  }
+  /* поля формы сохраняем при перерисовке (смена языка, ошибка) */
+  function keepForm(fn) {
+    const f = document.getElementById('acc-form'), v = {};
+    if (f) for (const el of f.elements) if (el.name) v[el.name] = el.value;
+    const focus = document.activeElement && document.activeElement.name;
+    fn();
+    const g = document.getElementById('acc-form');
+    if (g) for (const el of g.elements) if (el.name && v[el.name] != null) el.value = v[el.name];
+    if (g && focus && g.elements[focus]) g.elements[focus].focus();
+  }
+  const rerenderAcc = () => { if (isAccPage()) keepForm(renderAccount); };
+  async function accRun(job) {
+    ACC.busy = true; ACC.err = ''; rerenderAcc();
+    try { await job(); }
+    catch (e) { if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) ACC.err = ''; else { console.error(e); ACC.err = authErr(e); } }
+    ACC.busy = false; rerenderAcc();
+    if (ACC.err) { const el = document.getElementById('acc-err'); if (el) el.scrollIntoView({ block: 'nearest' }); }
+  }
+  app.addEventListener('click', e => {
+    if (!isAccPage()) return;
+    const b = e.target.closest('[data-acc]'); if (!b) return;
+    const act = b.dataset.acc, a = T().acc;
+    if (act === 'in' || act === 'up' || act === 'reset') { ACC.mode = act; ACC.err = ''; ACC.sent = ''; keepForm(renderAccount); const f = document.getElementById('acc-form'); if (f) f.elements[act === 'up' ? 'name' : 'email'].focus(); }
+    else if (act === 'google') accRun(() => ACC.api.signInGoogle(localFav()));
+    else if (act === 'eye') {
+      const i = b.previousElementSibling, show = i.type === 'password';
+      i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show));
+      b.setAttribute('aria-label', show ? a.hide : a.show); b.title = show ? a.hide : a.show;
+    }
+    else if (act === 'out') ACC.api.signOut().then(() => toast(a.signedOut));
+    else if (act === 'fav') { S.favOnly = true; location.hash = ''; }
+    else if (act === 'reload') location.reload();
+  });
+  app.addEventListener('submit', e => {
+    if (!isAccPage()) return;
+    e.preventDefault();
+    const f = e.target, a = T().acc, val = n => (f.elements[n] ? f.elements[n].value.trim() : '');
+    if (f.id === 'acc-name') {
+      const name = val('name');
+      ACC.api.setName(name).then(() => { if (ACC.user) ACC.user.name = name; toast(a.saved); renderHeader(); renderAccount(); }).catch(() => toast(a.saveErr));
+      return;
+    }
+    const m = ACC.mode, email = val('email'), pass = f.elements.password ? f.elements.password.value : '', name = val('name');
+    ACC.sent = '';
+    if (!email || (m !== 'reset' && !pass) || (m === 'up' && !name)) { ACC.err = a.errFill; rerenderAcc(); return; }
+    if (m === 'reset') accRun(async () => { await ACC.api.resetPassword(email, S.lang); ACC.sent = email; });
+    else if (m === 'up') accRun(() => ACC.api.signUp(name, email, pass, localFav()));
+    else accRun(() => ACC.api.signIn(email, pass, localFav()));
+  });
+  /* изменения аккаунта (вход, выход, данные с другого устройства) */
+  function onAccount(user, data) {
+    const was = ACC.user, before = [...FAV].sort().join();
+    ACC.user = user; ACC.data = data;
+    if (user && data) { FAV.clear(); data.fav.forEach(id => byId[id] && FAV.add(id)); }
+    else if (!user) { FAV.clear(); localFav().forEach(id => FAV.add(id)); if (was) ACC.mode = 'in'; }
+    const favChanged = before !== [...FAV].sort().join();
+    const userChanged = !!was !== !!user || (was && user && (was.uid !== user.uid || was.name !== user.name));
+    if (userChanged) {
+      renderHeader();
+      if (user && !was && isAccPage() && ACC.busy) toast(T().acc.signedIn);
+    }
+    if (isAccPage()) { if (userChanged || favChanged) { ACC.err = ''; renderAccount(); } }
+    else if (favChanged) {
+      if (onCatalog && document.getElementById('results')) refresh();
+      else { const fb = app.querySelector('.fav-big'); if (fb && byId[fb.dataset.v]) fb.outerHTML = favBtn(byId[fb.dataset.v], 'fav-big'); }
+    }
+  }
+  function connectAccount() {
+    if (ACC.api || !window.EXERFLY_ACCOUNT) return;
+    ACC.api = window.EXERFLY_ACCOUNT;
+    ACC.api.onChange(onAccount);
+    if (isAccPage()) renderAccount();
+  }
+  window.addEventListener('exerfly-account-ready', connectAccount);
+  window.addEventListener('exerfly-account-failed', () => { ACC.failed = true; if (isAccPage()) renderAccount(); });
+  connectAccount();
+
   /* ---------- роутер ---------- */
   let catalogScroll = 0, onCatalog = true, firstRoute = true;
   function route(keepScroll) {
     const id = decodeURIComponent(location.hash.slice(1));
-    if (id && byId[id]) {
+    if (id === 'account') {
+      if (onCatalog) catalogScroll = window.scrollY;
+      onCatalog = false; renderAccount();
+      if (keepScroll !== true) window.scrollTo(0, 0);
+    } else if (id && byId[id]) {
       if (onCatalog) catalogScroll = window.scrollY;
       onCatalog = false; renderDetail(byId[id]);
       if (keepScroll !== true) window.scrollTo(0, 0);
@@ -783,6 +962,7 @@
       const y = keepScroll === true ? window.scrollY : catalogScroll;
       onCatalog = true; renderCatalog(); window.scrollTo(0, y);
     }
+    syncNav();
     // после перехода переносим фокус на заголовок, чтобы экранный диктор прочитал новую страницу
     if (!firstRoute && keepScroll !== true) { const h = app.querySelector('h1'); if (h) h.focus({ preventScroll: true }); }
     firstRoute = false;

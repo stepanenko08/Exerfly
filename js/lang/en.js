@@ -20,7 +20,21 @@ EXERFLY.LANG.en = {
     play: 'Play', pause: 'Pause', speed: 'Speed', glow: 'Highlight muscles', phase: 'Movement phase', inhale: 'inhale', exhale: 'exhale', breatheSteady: 'breathe evenly', breath: 'Breathing',
     view: 'View', views: { auto: 'Overview', front: 'Front', side: 'Side', back: 'Back' },
     character: 'Character', male: 'Male', female: 'Female',
-    darkMode: 'Dark mode', loading3d: 'Loading 3D', favorites: 'Favorites', addFav: 'Add to favorites', inFav: 'In favorites', removeFav: 'Remove from favorites', favEmptyTitle: 'No favorites yet', favEmptyHint: 'Tap the heart on an exercise to save it here.', share: 'Share', linkCopied: 'Link copied', prevEx: 'Previous', nextEx: 'Next', exNav: 'More exercises', keysHint: 'space — pause', showResults: 'Show', collapseFilters: 'Close filters', collapse: 'Collapse menu', expand: 'Expand menu', language: 'Language', open: 'Open'
+    darkMode: 'Dark mode', loading3d: 'Loading 3D', favorites: 'Favorites', addFav: 'Add to favorites', inFav: 'In favorites', removeFav: 'Remove from favorites', favEmptyTitle: 'No favorites yet', favEmptyHint: 'Tap the heart on an exercise to save it here.', share: 'Share', linkCopied: 'Link copied', prevEx: 'Previous', nextEx: 'Next', exNav: 'More exercises', keysHint: 'space — pause', showResults: 'Show', collapseFilters: 'Close filters', collapse: 'Collapse menu', expand: 'Expand menu', language: 'Language', open: 'Open',
+    acc: {
+      signInTitle: 'Sign in', signUpTitle: 'Create account', resetTitle: 'New password', lead: 'Sign in to keep your favorites on all your devices.',
+      resetLead: 'Enter your email and we’ll send a link to set a new password.', google: 'Continue with Google', or: 'or', name: 'Name',
+      email: 'Email', password: 'Password', passHint: 'At least 6 characters', signIn: 'Sign in',
+      signUp: 'Create account', forgot: 'Forgot password?', resetSend: 'Send link', resetSent: 'Email sent to {email}. Check your inbox and spam folder.',
+      back: 'Back to sign in', guestNote: 'Without an account, favorites are stored only in this browser.', loading: 'Connecting…', failed: 'Couldn’t connect to your account. Check your internet and reload the page.',
+      retry: 'Reload page', hello: 'Hi, {name}!', helloNoName: 'Hi!', profile: 'Profile',
+      save: 'Save', saved: 'Saved', viaGoogle: 'Signed in with Google', favCount: 'Exercises in favorites',
+      openFav: 'Open favorites', soon: 'Workout presets and a training log are coming here soon.', signOut: 'Sign out', signedOut: 'Signed out',
+      signedIn: 'Signed in', saveErr: 'Couldn’t save. Check your internet.', busy: 'Please wait…', show: 'Show password',
+      hide: 'Hide password', errInvalid: 'Wrong email or password.', errExists: 'An account with this email already exists — try signing in.', errWeak: 'Password is too short — at least 6 characters.',
+      errEmail: 'Check your email — it looks mistyped.', errMany: 'Too many attempts. Wait a couple of minutes.', errNet: 'No internet connection.', errPopup: 'Your browser blocked the Google sign-in window. Allow pop-ups for this site.',
+      errFill: 'Please fill in all fields.', errOther: 'Something went wrong. Please try again.'
+    }
   },
   muscles: {
     chest: 'Chest', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms',

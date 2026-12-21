@@ -1,0 +1,117 @@
+/* Exerfly — личный кабинет: вход (email + пароль, Google) и данные пользователя в Firebase.
+   Этот файл только связывает сайт с Firebase; всё, что видно на экране, рисует js/app.js.
+   Данные в базе: users/{uid} = { name, email, fav: [id упражнений], createdAt, updatedAt }.
+   Позже рядом: users/{uid}/presets (пресеты), users/{uid}/log (журнал). Правила базы — firestore.rules. */
+const V = '13.5.1';
+const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
+
+const firebaseConfig = {
+  apiKey: 'AIzaSyCdTMx-Uet9CVD0fxD5T8BmacQzOtfwopI',
+  authDomain: 'exerfly-66afc.firebaseapp.com',
+  projectId: 'exerfly-66afc',
+  storageBucket: 'exerfly-66afc.firebasestorage.app',
+  messagingSenderId: '347950747443',
+  appId: '1:347950747443:web:5b3401facc77336fdc3846'
+};
+
+let A, U, F;
+try {
+  [A, U, F] = await Promise.all([
+    import(CDN + 'firebase-app.js'),
+    import(CDN + 'firebase-auth.js'),
+    import(CDN + 'firebase-firestore.js')
+  ]);
+} catch (e) {
+  /* нет интернета или Firebase недоступен — сайт работает как без входа */
+  console.error('Exerfly: Firebase не загрузился', e);
+  window.EXERFLY_ACCOUNT_FAILED = true;
+  window.dispatchEvent(new Event('exerfly-account-failed'));
+  throw e;
+}
+
+const app = A.initializeApp(firebaseConfig);
+const auth = U.getAuth(app);
+let db;
+try {
+  /* копия данных в браузере: избранное открывается сразу и видно без интернета, изменения уйдут, когда сеть появится */
+  db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
+} catch (e) {
+  db = F.getFirestore(app);
+}
+
+const userRef = uid => F.doc(db, 'users', uid);
+const listeners = new Set();
+let current = null, unsubDoc = null, data = null;
+
+function emit() { for (const cb of listeners) { try { cb(current ? { ...current } : null, data); } catch (e) { console.error(e); } } }
+
+U.onAuthStateChanged(auth, user => {
+  if (unsubDoc) { unsubDoc(); unsubDoc = null; }
+  current = user ? { uid: user.uid, email: user.email || '', name: user.displayName || '', google: user.providerData.some(p => p.providerId === 'google.com') } : null;
+  data = null;
+  if (!user) { emit(); return; }
+  /* данные аккаунта приходят сразу и потом при каждом изменении — в том числе с другого устройства */
+  unsubDoc = F.onSnapshot(userRef(user.uid), snap => {
+    data = snap.exists() ? snap.data() : {};
+    if (!Array.isArray(data.fav)) data.fav = [];
+    data.exists = snap.exists();
+    if (data.name && current) current.name = data.name;
+    emit();
+  }, err => { console.error('Exerfly: ошибка чтения данных аккаунта', err); data = { fav: [], exists: false, error: err.code }; emit(); });
+  emit();
+});
+
+/* первый документ пользователя: имя, email и (если в аккаунте ещё нет избранного) сердечки из браузера */
+async function ensureDoc(user, name, localFav) {
+  const ref = userRef(user.uid);
+  const snap = await F.getDoc(ref).catch(() => null);
+  if (snap && snap.exists()) {
+    const d = snap.data();
+    const patch = {};
+    if (!d.name && (name || user.displayName)) patch.name = name || user.displayName;
+    if ((!Array.isArray(d.fav) || !d.fav.length) && localFav && localFav.length) patch.fav = localFav;
+    if (Object.keys(patch).length) { patch.updatedAt = F.serverTimestamp(); await F.setDoc(ref, patch, { merge: true }); }
+    return;
+  }
+  await F.setDoc(ref, {
+    name: name || user.displayName || '', email: user.email || '', fav: localFav || [],
+    createdAt: F.serverTimestamp(), updatedAt: F.serverTimestamp()
+  }, { merge: true });
+}
+
+window.EXERFLY_ACCOUNT = {
+  get user() { return current ? { ...current } : null; },
+  get data() { return data; },
+  onChange(cb) { listeners.add(cb); cb(current ? { ...current } : null, data); return () => listeners.delete(cb); },
+
+  async signUp(name, email, password, localFav) {
+    const cred = await U.createUserWithEmailAndPassword(auth, email, password);
+    if (name) await U.updateProfile(cred.user, { displayName: name }).catch(() => {});
+    if (current) current.name = name;
+    await ensureDoc(cred.user, name, localFav);
+  },
+  async signIn(email, password, localFav) {
+    const cred = await U.signInWithEmailAndPassword(auth, email, password);
+    await ensureDoc(cred.user, '', localFav);
+  },
+  async signInGoogle(localFav) {
+    const provider = new U.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const cred = await U.signInWithPopup(auth, provider);
+    await ensureDoc(cred.user, '', localFav);
+  },
+  resetPassword(email, lang) { auth.languageCode = lang || 'sk'; return U.sendPasswordResetEmail(auth, email); },
+  signOut() { return U.signOut(auth); },
+
+  async setName(name) {
+    if (!auth.currentUser) return;
+    await U.updateProfile(auth.currentUser, { displayName: name }).catch(() => {});
+    await F.setDoc(userRef(auth.currentUser.uid), { name, updatedAt: F.serverTimestamp() }, { merge: true });
+  },
+  /* избранное: добавляем/убираем по одному упражнению, чтобы два устройства не перезаписывали друг друга */
+  setFav(id, on) {
+    if (!auth.currentUser) return Promise.resolve();
+    return F.setDoc(userRef(auth.currentUser.uid), { fav: on ? F.arrayUnion(id) : F.arrayRemove(id), updatedAt: F.serverTimestamp() }, { merge: true });
+  }
+};
+window.dispatchEvent(new Event('exerfly-account-ready'));
