@@ -16,6 +16,8 @@ EXERFLY.EQUIPMENT_KEYS = ['bodyweight', 'dumbbells', 'barbell', 'bench', 'bar', 
 
 /* у каких упражнений есть кадр для карточки каталога: img/ex/<id>-m.webp и <id>-f.webp (рендер с 3D-моделей) */
 EXERFLY.THUMBS = ['squat', 'back-squat', 'deadlift', 'romanian-deadlift', 'lunge'];
+/* у каких из них есть живой кадр (петля движения): img/ex/<id>-m.anim.webp — на компьютере при наведении, на телефоне пока карточка на экране */
+EXERFLY.THUMB_ANIMS = ['squat'];
 
 EXERFLY.EXERCISES = [
   /* ---------- ноги и ягодицы ---------- */

@@ -431,6 +431,7 @@
         return `<section aria-labelledby="g-${g}"><div class="group-head"><h2 id="g-${g}">${esc(L().groups[g])}</h2><span class="n">${items.length}</span></div><ul class="grid">${items.map(card).join('')}</ul></section>`;
       }).join('');
     }
+    bindCardAnims(res);
   }
 
   /* кадр упражнения в карточке (img/ex/<id>-m|f.webp) — пока только у упражнений из EXERFLY.THUMBS */
@@ -441,11 +442,27 @@
     return `<div class="who-bar"><div class="seg who-cat" role="group" aria-label="${esc(t.character)}">${['m', 'f'].map(v =>
       `<button type="button" data-act="who" data-v="${v}" aria-pressed="${S.who === v}">${esc(v === 'm' ? t.male : t.female)}</button>`).join('')}</div></div>`;
   }
+  /* живой кадр: подмена картинки на петлю движения (компьютер — наведение, телефон — карточка видна на экране) */
+  let cardAnimIO = null;
+  const playAnim = (img, on) => { const a = img.dataset.anim, st = a.replace('.anim.webp', '.webp'); const want = on ? a : st; if (img.getAttribute('src') !== want) img.src = want; };
+  function bindCardAnims(root) {
+    if (cardAnimIO) { cardAnimIO.disconnect(); cardAnimIO = null; }
+    const imgs = [...root.querySelectorAll('img.card-photo[data-anim]')];
+    if (!imgs.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (matchMedia('(hover: hover)').matches) {
+      imgs.forEach(img => { const c = img.closest('li');
+        c.addEventListener('pointerenter', () => playAnim(img, true)); c.addEventListener('pointerleave', () => playAnim(img, false));
+        c.addEventListener('focusin', () => playAnim(img, true)); c.addEventListener('focusout', () => playAnim(img, false)); });
+    } else if (window.IntersectionObserver) {
+      cardAnimIO = new IntersectionObserver(es => es.forEach(e => playAnim(e.target, e.intersectionRatio >= 0.6)), { threshold: [0, 0.6] });
+      imgs.forEach(img => cardAnimIO.observe(img));
+    }
+  }
   function card(ex) {
     const x = exText(ex);
     return `<li><a class="card" href="#${ex.id}">
       <div class="card-fig${hasThumb(ex) ? ' has-photo' : ''}">${ex.model ? '<span class="tag3d"><i aria-hidden="true"></i>3D</span>' : ''}${hasThumb(ex)
-        ? `<img class="card-photo" src="img/ex/${ex.id}-${S.who}.webp" alt="" loading="lazy" decoding="async" width="480" height="360">`
+        ? `<img class="card-photo" src="img/ex/${ex.id}-${S.who}.webp"${D.THUMB_ANIMS && D.THUMB_ANIMS.includes(ex.id) ? ` data-anim="img/ex/${ex.id}-${S.who}.anim.webp"` : ''} alt="" loading="lazy" decoding="async" width="480" height="360">`
         : bodyMap(ex.muscles.primary, ex.muscles.secondary, { labels: false })}</div>
       <div class="card-body">
         <h3>${esc(x.name)}</h3>

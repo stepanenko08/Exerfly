@@ -10,3 +10,7 @@
 4. `python3 fit.py` — обрезка по силуэту и вписывание в 480×360 → webp/. Скопировать в img/ex/.
 
 Важно: в r.html стоит animation-crossfade-duration="0", иначе поза смешивается с предыдущей анимацией.
+
+## Живой кадр (петля движения)
+5. `python3 loop.py squat squat "35deg 78deg 4.4m" "0m 0.8m 0m" 30deg 0.448 15` — кадры петли в out_loop/ (старт с той же доли, что и статичный кадр, 15 кадров/с).
+6. `python3 anim.py squat 15` — webp/<id>-<m|f>.anim.webp (~270 КБ) и статичный <id>-<m|f>.webp с той же обрезкой (чтобы при запуске не прыгало). id добавить в EXERFLY.THUMB_ANIMS в js/data.js.
