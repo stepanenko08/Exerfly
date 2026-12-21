@@ -1044,7 +1044,7 @@
       i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show));
       b.setAttribute('aria-label', show ? a.hide : a.show); b.title = show ? a.hide : a.show;
     }
-    else if (act === 'out') ACC.api.signOut().then(() => toast(a.signedOut));
+    else if (act === 'out') confirmSignOut();
     else if (act === 'fav') { S.favOnly = true; location.hash = ''; }
     else if (act === 'reload') location.reload();
   });
@@ -1082,6 +1082,25 @@
       s.addEventListener('animationend', () => s.remove());
       document.body.appendChild(s);
     }
+  }
+  /* выход из аккаунта — только после подтверждения; по умолчанию выбрана «Отмена», Esc и клик мимо тоже отменяют */
+  function confirmSignOut() {
+    if (document.querySelector('.ask')) return;
+    const a = T().acc, d = document.createElement('dialog');
+    d.className = 'ask';
+    d.setAttribute('aria-labelledby', 'ask-title');
+    d.innerHTML = `<div class="ask-box"><h2 id="ask-title">${esc(a.outAsk)}</h2>
+      <div class="ask-btns"><button type="button" class="btn" value="no" autofocus>${esc(a.outNo)}</button><button type="button" class="btn ask-yes" value="yes">${esc(a.signOut)}</button></div></div>`;
+    const gone = () => d.close();
+    d.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (b) { d.close(); if (b.value === 'yes') ACC.api.signOut().then(() => toast(a.signedOut)); }
+      else if (e.target === d) d.close();
+    });
+    d.addEventListener('close', () => { window.removeEventListener('hashchange', gone); d.remove(); });
+    window.addEventListener('hashchange', gone);
+    document.body.appendChild(d);
+    d.showModal();
   }
   /* изменения аккаунта (вход, выход, данные с другого устройства) */
   function onAccount(user, data) {

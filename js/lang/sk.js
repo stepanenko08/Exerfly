@@ -29,7 +29,7 @@ EXERFLY.LANG.sk = {
       back: 'Späť na prihlásenie', guestNote: 'Bez prihlásenia sú obľúbené uložené len v tomto prehliadači.', loading: 'Pripájame sa…', failed: 'Nepodarilo sa pripojiť k účtu. Skontroluj internet a obnov stránku.',
       retry: 'Obnoviť stránku', hello: 'Ahoj, {name}!', helloNoName: 'Ahoj!', profile: 'Profil',
       save: 'Uložiť', saved: 'Uložené', viaGoogle: 'Prihlásenie cez Google', favCount: 'Cvikov v obľúbených',
-      openFav: 'Otvoriť obľúbené', soon: 'Čoskoro tu pribudnú tréningové predvoľby a denník.', signOut: 'Odhlásiť sa', signedOut: 'Odhlásenie prebehlo',
+      openFav: 'Otvoriť obľúbené', soon: 'Čoskoro tu pribudnú tréningové predvoľby a denník.', signOut: 'Odhlásiť sa', outAsk: 'Odhlásiť sa z účtu?', outNo: 'Zrušiť', signedOut: 'Odhlásenie prebehlo',
       signedIn: 'Prihlásenie prebehlo', saveErr: 'Nepodarilo sa uložiť. Skontroluj internet.', busy: 'Chvíľu strpenia…', show: 'Zobraziť heslo',
       hide: 'Skryť heslo', errInvalid: 'Nesprávny email alebo heslo.', errExists: 'Účet s týmto emailom už existuje — skús sa prihlásiť.', errWeak: 'Heslo je príliš krátke — aspoň 6 znakov.',
       errEmail: 'Skontroluj email — vyzerá to na preklep.', errMany: 'Príliš veľa pokusov. Počkaj pár minút.', errNet: 'Chýba pripojenie na internet.', errPopup: 'Prehliadač zablokoval okno prihlásenia Google. Povoľ vyskakovacie okná pre túto stránku.',

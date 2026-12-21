@@ -29,7 +29,7 @@ EXERFLY.LANG.en = {
       back: 'Back to sign in', guestNote: 'Without an account, favorites are stored only in this browser.', loading: 'Connecting…', failed: 'Couldn’t connect to your account. Check your internet and reload the page.',
       retry: 'Reload page', hello: 'Hi, {name}!', helloNoName: 'Hi!', profile: 'Profile',
       save: 'Save', saved: 'Saved', viaGoogle: 'Signed in with Google', favCount: 'Exercises in favorites',
-      openFav: 'Open favorites', soon: 'Workout presets and a training log are coming here soon.', signOut: 'Sign out', signedOut: 'Signed out',
+      openFav: 'Open favorites', soon: 'Workout presets and a training log are coming here soon.', signOut: 'Sign out', outAsk: 'Sign out of your account?', outNo: 'Cancel', signedOut: 'Signed out',
       signedIn: 'Signed in', saveErr: 'Couldn’t save. Check your internet.', busy: 'Please wait…', show: 'Show password',
       hide: 'Hide password', errInvalid: 'Wrong email or password.', errExists: 'An account with this email already exists — try signing in.', errWeak: 'Password is too short — at least 6 characters.',
       errEmail: 'Check your email — it looks mistyped.', errMany: 'Too many attempts. Wait a couple of minutes.', errNet: 'No internet connection.', errPopup: 'Your browser blocked the Google sign-in window. Allow pop-ups for this site.',
