@@ -112,7 +112,7 @@
     if (save) store.set('exerfly-theme', theme);
     themeBtn.setAttribute('aria-checked', String(theme === 'dark'));
     const fav = document.getElementById('favicon');
-    if (fav) fav.href = `assets/logo/favicon-${theme}.svg`;
+    if (fav) fav.href = `assets/logo/favicon-${theme}.svg?v=2`;
   }
   /* значки переключателя: на светлую оживает только солнце, на тёмную — только луна и вокруг неё падают звёзды */
   function animateThemeIcons(theme) {
@@ -1174,6 +1174,8 @@
   // логотип: сброс всех фильтров и поиска + главная страница сверху
   document.getElementById('logo-link').addEventListener('click', e => {
     e.preventDefault();
+    const mark = e.currentTarget.querySelector('.logo-mark');
+    mark.classList.remove('flap'); void mark.getBoundingClientRect(); mark.classList.add('flap');   // повторный клик — взмах заново
     Object.assign(S, { q: '', group: null, only3d: false, panel: false, tbCollapsed: null, favOnly: false });
     S.muscles.clear(); S.equipment.clear(); S.levels.clear();
     catalogScroll = 0;
