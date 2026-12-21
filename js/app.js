@@ -578,7 +578,8 @@
 
   function toggle(set, v) { set.has(v) ? set.delete(v) : set.add(v); }
   function onCatalogAction(el) {
-    const act = el.dataset.act, v = el.dataset.v;
+    const act = el.dataset.act;
+    let v = el.dataset.v;
     if (act === 'group') S.group = v || null;
     else if (act === 'muscle') toggle(S.muscles, v);
     else if (act === 'equip') toggle(S.equipment, v);
@@ -587,7 +588,10 @@
     else if (act === 'panel') S.panel = !S.panel;
     else if (act === 'fav') toggleFav(v);
     else if (act === 'favonly') S.favOnly = !S.favOnly;
-    else if (act === 'who') { if (S.who === v) return; S.who = v; store.set('exerfly-character', v); window.dispatchEvent(new Event('exerfly-who')); }
+    else if (act === 'who') {
+      // телефон (значки): как у темы — нажатие на любой значок переключает пол
+      if (narrowMQ.matches) v = S.who === 'm' ? 'f' : 'm';
+      if (S.who === v) return; S.who = v; store.set('exerfly-character', v); window.dispatchEvent(new Event('exerfly-who')); }
     else if (act === 'clear-q') {
       S.q = ''; const inMini = !!el.closest('.mini-search');
       ['q', 'q2'].forEach(id => { const i = document.getElementById(id); if (i) i.value = ''; });
