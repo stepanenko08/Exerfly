@@ -182,14 +182,17 @@ main:focus { outline: none; }
 @media (max-height: 500px) { .toolbar { position: static; } }
 .toolbar .wrap { position: relative; display: grid; gap: 0; padding-block: 14px; }
 /* одна строка: [поиск] [Фильтры] [‹ группы мышц ›]; поиск и фильтры зафиксированы, группы листаются */
-.tb-row { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "f t"; gap: 10px; align-items: center; }
-.toolbar.stuck .tb-row { grid-template-columns: minmax(200px, 320px) auto minmax(0, 1fr); grid-template-areas: "s f t"; }
+.tb-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "f t w"; gap: 10px; align-items: center; }
+.toolbar.stuck .tb-row { grid-template-columns: minmax(200px, 320px) auto minmax(0, 1fr) auto; grid-template-areas: "s f t w"; }
 .toolbar.stuck.collapsed .tb-row { grid-template-columns: minmax(0, 560px); grid-template-areas: "s"; }
 @media (max-width: 767px) {
   .toolbar.stuck .tb-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "s s" "f t"; }
   .toolbar.stuck.collapsed .tb-row { grid-template-columns: minmax(0, 1fr); }
 }
 .tb-filter { grid-area: f; display: flex; }
+.tb-who { grid-area: w; display: flex; align-items: center; }
+.tb-who:empty { display: none; }
+.toolbar.stuck.collapsed .tb-who { display: none; }
 .tb-scroll { grid-area: t; position: relative; min-width: 0; }
 .tb-row .mini-search { grid-area: s; max-width: none; }
 .tb-row .tabs { --fl: 0px; --fr: 0px; padding-block: 3px;
@@ -668,8 +671,10 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
   .card-mini { width: 50px; }
   .card-mini svg { height: 44px; }
 }
-/* переключатель «Мужчина / Женщина» над карточками */
+/* переключатель «Мужчина / Женщина»: от 768 px — в строке фильтров, на телефоне — над карточками */
 .who-bar { display: flex; justify-content: flex-end; margin-bottom: -28px; }
+@media (min-width: 768px) { .who-bar { display: none; } }
+@media (max-width: 767px) { .tb-who { display: none; } }
 .seg.who-cat { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
 .seg.who-cat button { border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--muted); }
 .seg.who-cat button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }

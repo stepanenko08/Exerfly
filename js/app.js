@@ -262,6 +262,7 @@
             <div class="tabs" id="tb-tabs" role="group" aria-label="${esc(t.fGroup)}"></div>
             <button type="button" class="tb-arrow next" data-dir="1" tabindex="-1" aria-hidden="true" hidden><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
           </div>
+          <div class="tb-who" id="tb-who"></div>
         </div>
         <div id="toolbar" class="tb-extra"></div>
         <button type="button" class="tb-toggle" id="tb-toggle" aria-controls="tb-filter tb-scroll toolbar" aria-expanded="true" aria-label="${esc(t.collapse)}" title="${esc(t.collapse)}">
@@ -412,6 +413,7 @@
     const sheet = S.panel && narrowMQ.matches;
     const panel = !S.panel || sheet ? '' : `<div class="panel" id="panel">${fields}</div>`;
     document.getElementById('tb-filter').innerHTML = filterBtn;
+    document.getElementById('tb-who').innerHTML = whoSeg(list);
     const tabsEl = document.getElementById('tb-tabs'), keep = tabsEl.scrollLeft;
     tabsEl.innerHTML = groupTabs;
     tabsEl.scrollLeft = keep;
@@ -436,11 +438,16 @@
 
   /* кадр упражнения в карточке (img/ex/<id>-m|f.webp) — пока только у упражнений из EXERFLY.THUMBS */
   const hasThumb = ex => !!(D.THUMBS && D.THUMBS.includes(ex.id));
-  function whoBar(list) {
+  /* переключатель «Мужчина / Женщина»: компьютер и планшет — в строке фильтров (#tb-who), телефон — над карточками (.who-bar) */
+  function whoSeg(list) {
     if (!list.some(hasThumb)) return '';
     const t = T();
-    return `<div class="who-bar"><div class="seg who-cat" role="group" aria-label="${esc(t.character)}">${['m', 'f'].map(v =>
-      `<button type="button" data-act="who" data-v="${v}" aria-pressed="${S.who === v}">${esc(v === 'm' ? t.male : t.female)}</button>`).join('')}</div></div>`;
+    return `<div class="seg who-cat" role="group" aria-label="${esc(t.character)}">${['m', 'f'].map(v =>
+      `<button type="button" data-act="who" data-v="${v}" aria-pressed="${S.who === v}">${esc(v === 'm' ? t.male : t.female)}</button>`).join('')}</div>`;
+  }
+  function whoBar(list) {
+    const seg = whoSeg(list);
+    return seg ? `<div class="who-bar">${seg}</div>` : '';
   }
   /* живой кадр: подмена картинки на петлю движения (компьютер — наведение, телефон — карточка видна на экране) */
   let cardAnimIO = null;
