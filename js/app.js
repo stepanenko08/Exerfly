@@ -601,6 +601,7 @@
     const same = app.querySelector(`[data-act="${act}"]${v !== undefined ? `[data-v="${v}"]` : ''}`);
     if (same && act !== 'clear-q') same.focus({ preventScroll: true });
     if (act === 'fav') popHeart(same);
+    if (act === 'who' && same) same.classList.add('turn'); // значок выбранного пола чуть поворачивается
   }
   app.addEventListener('click', e => {
     if (location.hash.slice(1)) return;

@@ -711,6 +711,8 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .seg.who-cat { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
 .seg.who-cat button { border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--muted); }
 .seg.who-cat button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+.seg.who-cat button.turn svg { animation: who-turn .5s ease-in-out; }
+@keyframes who-turn { 0% { rotate: 0deg; } 35% { rotate: -28deg; } 70% { rotate: 14deg; } 100% { rotate: 0deg; } }
 .seg.who-cat svg { display: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 /* телефон: вся строка в один ряд — «Фильтры» и пол значками, группы мышц листаются между ними */
 @media (max-width: 767px) {
