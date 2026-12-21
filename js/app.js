@@ -448,8 +448,10 @@
   function bindCardAnims(root) {
     if (cardAnimIO) { cardAnimIO.disconnect(); cardAnimIO = null; }
     const imgs = [...root.querySelectorAll('img.card-photo[data-anim]')];
-    if (!imgs.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (matchMedia('(hover: hover)').matches) {
+    if (!imgs.length) return;
+    // телефон/планшет (узкий экран или сенсор) — играет, пока карточка на экране; компьютер с мышью — при наведении
+    const inViewMode = matchMedia('(max-width: 767px), (hover: none), (pointer: coarse)').matches;
+    if (!inViewMode) {
       imgs.forEach(img => { const c = img.closest('li');
         c.addEventListener('pointerenter', () => playAnim(img, true)); c.addEventListener('pointerleave', () => playAnim(img, false));
         c.addEventListener('focusin', () => playAnim(img, true)); c.addEventListener('focusout', () => playAnim(img, false)); });
