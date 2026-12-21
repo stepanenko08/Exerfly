@@ -467,22 +467,12 @@
     const p = v.play();
     if (p && p.catch) p.catch(err => { if (err && err.name === 'NotAllowedError') vidFail(img, v); });
   }
-  /* во время прокрутки петли стоят на паузе (иначе страница подтормаживает), через ~0,15 с после остановки играют снова */
-  let cardAnimImgs = [], scrolling = false, scrollTimer = 0;
   const animStart = img => { const v = vidOf(img); v ? vidPlay(img, v) : playAnim(img, true); };
-  const animPause = img => { const v = vidOf(img); v ? v.pause() : playAnim(img, false); };
   const animStop = img => { const v = vidOf(img); v ? vidStop(v) : playAnim(img, false); };
-  const setAnim = (img, on) => { img._want = on; if (!on) animStop(img); else if (!scrolling) animStart(img); };
-  window.addEventListener('scroll', () => {
-    if (!cardAnimImgs.length) return;
-    if (!scrolling) { scrolling = true; cardAnimImgs.forEach(img => { if (img._want) animPause(img); }); }
-    clearTimeout(scrollTimer);
-    scrollTimer = setTimeout(() => { scrolling = false; cardAnimImgs.forEach(img => { if (img._want) animStart(img); }); }, 160);
-  }, { passive: true });
+  const setAnim = (img, on) => on ? animStart(img) : animStop(img);
   function bindCardAnims(root) {
     if (cardAnimIO) { cardAnimIO.disconnect(); cardAnimIO = null; }
     const imgs = [...root.querySelectorAll('img.card-photo[data-anim]')];
-    cardAnimImgs = imgs;
     if (!imgs.length) return;
     imgs.forEach(img => { const v = vidOf(img); if (!v) return;
       v.addEventListener('playing', () => { if (v._on) v.closest('.card-fig').classList.add('live'); });
