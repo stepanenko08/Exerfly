@@ -41,7 +41,7 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; } /* без синей вспышки при нажатии на телефоне */
 body { margin: 0; background: var(--bg); color: var(--ink); font: 500 16px/1.55 var(--f-body); }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
