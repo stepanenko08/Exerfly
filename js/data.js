@@ -15,7 +15,7 @@ EXERFLY.GROUP_KEYS = ['legs', 'back', 'chest', 'shoulders', 'arms', 'core', 'ful
 EXERFLY.EQUIPMENT_KEYS = ['bodyweight', 'dumbbells', 'barbell', 'bench', 'bar', 'dips', 'machine', 'cable', 'rack', 'kettlebell', 'treadmill'];
 
 /* у каких упражнений есть кадр для карточки каталога: img/ex/<id>-m.webp и <id>-f.webp (рендер с 3D-моделей) */
-EXERFLY.THUMBS = ['squat', 'back-squat', 'deadlift', 'romanian-deadlift', 'lunge'];
+EXERFLY.THUMBS = ['squat', 'back-squat', 'deadlift', 'romanian-deadlift', 'lunge', 'bulgarian-split-squat', 'hip-thrust', 'leg-press', 'calf-raise', 'overhead-squat', 'pistol-squat', 'kettlebell-deadlift'];
 /* у каких из них есть живой кадр (петля движения): img/ex/<id>-m.anim.webp — на компьютере при наведении, на телефоне пока карточка на экране */
 EXERFLY.THUMB_ANIMS = ['squat'];
 
