@@ -42,22 +42,28 @@ try {
 const userRef = uid => F.doc(db, 'users', uid);
 const listeners = new Set();
 let current = null, unsubDoc = null, data = null;
+/* пока Firebase не сообщил, вошла ли пользователь (и не пришли её данные), сайту ничего не отдаём — иначе на долю секунды мелькает форма входа */
+let authReady = false, readyTimer = null;
 
-function emit() { for (const cb of listeners) { try { cb(current ? { ...current } : null, data); } catch (e) { console.error(e); } } }
+function emit() { if (!authReady) return; for (const cb of listeners) { try { cb(current ? { ...current } : null, data); } catch (e) { console.error(e); } } }
 
 U.onAuthStateChanged(auth, user => {
   if (unsubDoc) { unsubDoc(); unsubDoc = null; }
+  clearTimeout(readyTimer);
   current = user ? { uid: user.uid, email: user.email || '', name: user.displayName || '', google: user.providerData.some(p => p.providerId === 'google.com') } : null;
   data = null;
-  if (!user) { emit(); return; }
+  if (!user) { authReady = true; emit(); return; }
+  /* запасной выход: если данные аккаунта не пришли за 3 с (нет сети) — показываем аккаунт без них */
+  if (!authReady) readyTimer = setTimeout(() => { authReady = true; emit(); }, 3000);
   /* данные аккаунта приходят сразу и потом при каждом изменении — в том числе с другого устройства */
   unsubDoc = F.onSnapshot(userRef(user.uid), snap => {
     data = snap.exists() ? snap.data() : {};
     if (!Array.isArray(data.fav)) data.fav = [];
     data.exists = snap.exists();
     if (data.name && current) current.name = data.name;
+    authReady = true; clearTimeout(readyTimer);
     emit();
-  }, err => { console.error('Exerfly: ошибка чтения данных аккаунта', err); data = { fav: [], exists: false, error: err.code }; emit(); });
+  }, err => { console.error('Exerfly: ошибка чтения данных аккаунта', err); data = { fav: [], exists: false, error: err.code }; authReady = true; clearTimeout(readyTimer); emit(); });
   emit();
 });
 
@@ -82,7 +88,7 @@ async function ensureDoc(user, name, localFav) {
 window.EXERFLY_ACCOUNT = {
   get user() { return current ? { ...current } : null; },
   get data() { return data; },
-  onChange(cb) { listeners.add(cb); cb(current ? { ...current } : null, data); return () => listeners.delete(cb); },
+  onChange(cb) { listeners.add(cb); if (authReady) cb(current ? { ...current } : null, data); return () => listeners.delete(cb); },
 
   async signUp(name, email, password, localFav) {
     const cred = await U.createUserWithEmailAndPassword(auth, email, password);

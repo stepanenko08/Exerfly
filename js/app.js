@@ -39,7 +39,7 @@
   const FAV = new Set(localFav());
   const saveFav = () => store.set('exerfly-fav', JSON.stringify([...FAV]));
   /* состояние аккаунта: api появляется, когда загрузился Firebase */
-  const ACC = { api: null, failed: false, user: null, data: null, mode: 'in', busy: false, err: '', sent: '' };
+  const ACC = { api: null, ready: false, failed: false, user: null, data: null, mode: 'in', busy: false, err: '', sent: '' };
   const HEART = '<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3s-7.6-4.6-9.2-9.4C1.7 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.3 0 5.5 3.1 4.4 6.4-1.6 4.8-9.2 9.4-9.2 9.4Z"/></svg>';
   function toast(msg) {
     let el = document.getElementById('toast');
@@ -875,7 +875,7 @@
     if (ACC.failed && !ACC.api) {
       body = `<header class="acc-head center"><h1 tabindex="-1">${esc(t.navProfile)}</h1></header>
         <div class="box acc-card center"><p class="acc-msg">${esc(a.failed)}</p><button type="button" class="btn" data-acc="reload">${esc(a.retry)}</button></div>`;
-    } else if (!ACC.api) {
+    } else if (!ACC.api || !ACC.ready) {   /* ждём ответ Firebase: вошла ли пользователь — иначе мелькает форма входа */
       body = `<header class="acc-head center"><h1 tabindex="-1">${esc(t.navProfile)}</h1></header>
         <div class="box acc-card center"><p class="acc-msg acc-wait">${esc(a.loading)}</p></div>`;
     } else if (!u) {
@@ -978,8 +978,8 @@
   });
   /* изменения аккаунта (вход, выход, данные с другого устройства) */
   function onAccount(user, data) {
-    const was = ACC.user, before = [...FAV].sort().join();
-    ACC.user = user; ACC.data = data;
+    const was = ACC.user, before = [...FAV].sort().join(), first = !ACC.ready;
+    ACC.ready = true; ACC.user = user; ACC.data = data;
     if (user && data) { FAV.clear(); data.fav.forEach(id => byId[id] && FAV.add(id)); }
     else if (!user) { FAV.clear(); localFav().forEach(id => FAV.add(id)); if (was) ACC.mode = 'in'; }
     const favChanged = before !== [...FAV].sort().join();
@@ -988,7 +988,7 @@
       renderHeader();
       if (user && !was && isAccPage() && ACC.busy) toast(T().acc.signedIn);
     }
-    if (isAccPage()) { if (userChanged || favChanged) { ACC.err = ''; renderAccount(); } }
+    if (isAccPage()) { if (first || userChanged || favChanged) { ACC.err = ''; renderAccount(); } }
     else if (favChanged) {
       if (onCatalog && document.getElementById('results')) refresh();
       else { const fb = app.querySelector('.fav-big'); if (fb && byId[fb.dataset.v]) fb.outerHTML = favBtn(byId[fb.dataset.v], 'fav-big'); }
