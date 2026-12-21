@@ -449,28 +449,61 @@
     const seg = whoSeg(list);
     return seg ? `<div class="who-bar">${seg}</div>` : '';
   }
-  /* живой кадр: подмена картинки на петлю движения — везде (компьютер, планшет, телефон) играет, пока карточка видна на экране;
-     без IntersectionObserver (старый браузер) — запасной вариант: по наведению */
+  /* живой кадр: петля движения в карточке — играет везде (компьютер, планшет, телефон), пока карточка видна на экране.
+     Вариант 1 (D.THUMB_VIDEOS): видео MP4 с запечённым фоном карточки — своё для тёмной и светлой темы, лёгкое, работает в Safari.
+     Если видео не запустилось (например, режим энергосбережения iOS) — запасной вариант: анимированный .anim.webp.
+     Вариант 2: анимированный .anim.webp. Без IntersectionObserver (старый браузер) — запасной вариант: по наведению. */
   let cardAnimIO = null;
   const playAnim = (img, on) => { const a = img.dataset.anim, st = a.replace('.anim.webp', '.webp'); const want = on ? a : st; if (img.getAttribute('src') !== want) img.src = want; };
+  const vidOf = img => { const v = img.nextElementSibling; return v && v.classList.contains('card-vid') ? v : null; };
+  const vidSrc = v => `img/ex/${v.dataset.v}-${S.who}-${currentTheme()}.mp4`;
+  function vidFail(img, v) { v._failed = true; v.closest('.card-fig').classList.remove('live'); v.removeAttribute('src'); v.load(); if (v._on) playAnim(img, true); }
+  function vidStop(v) { v._on = false; v.pause(); v.closest('.card-fig').classList.remove('live'); if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } }
+  function vidPlay(img, v) {
+    v._on = true; v.muted = true; v.defaultMuted = true; v.playsInline = true;
+    if (v._failed) { playAnim(img, true); return; }
+    const src = vidSrc(v);
+    if (v.getAttribute('src') !== src) v.src = src;
+    const p = v.play();
+    if (p && p.catch) p.catch(err => { if (err && err.name === 'NotAllowedError') vidFail(img, v); });
+  }
+  /* во время прокрутки петли стоят на паузе (иначе страница подтормаживает), через ~0,15 с после остановки играют снова */
+  let cardAnimImgs = [], scrolling = false, scrollTimer = 0;
+  const animStart = img => { const v = vidOf(img); v ? vidPlay(img, v) : playAnim(img, true); };
+  const animPause = img => { const v = vidOf(img); v ? v.pause() : playAnim(img, false); };
+  const animStop = img => { const v = vidOf(img); v ? vidStop(v) : playAnim(img, false); };
+  const setAnim = (img, on) => { img._want = on; if (!on) animStop(img); else if (!scrolling) animStart(img); };
+  window.addEventListener('scroll', () => {
+    if (!cardAnimImgs.length) return;
+    if (!scrolling) { scrolling = true; cardAnimImgs.forEach(img => { if (img._want) animPause(img); }); }
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => { scrolling = false; cardAnimImgs.forEach(img => { if (img._want) animStart(img); }); }, 160);
+  }, { passive: true });
   function bindCardAnims(root) {
     if (cardAnimIO) { cardAnimIO.disconnect(); cardAnimIO = null; }
     const imgs = [...root.querySelectorAll('img.card-photo[data-anim]')];
+    cardAnimImgs = imgs;
     if (!imgs.length) return;
+    imgs.forEach(img => { const v = vidOf(img); if (!v) return;
+      v.addEventListener('playing', () => { if (v._on) v.closest('.card-fig').classList.add('live'); });
+      v.addEventListener('error', () => { if (v.getAttribute('src')) vidFail(img, v); }); });
     if (window.IntersectionObserver) {
-      cardAnimIO = new IntersectionObserver(es => es.forEach(e => playAnim(e.target, e.intersectionRatio >= 0.6)), { threshold: [0, 0.6] });
+      cardAnimIO = new IntersectionObserver(es => es.forEach(e => setAnim(e.target, e.intersectionRatio >= 0.6)), { threshold: [0, 0.6] });
       imgs.forEach(img => cardAnimIO.observe(img));
     } else {
       imgs.forEach(img => { const c = img.closest('li');
-        c.addEventListener('pointerenter', () => playAnim(img, true)); c.addEventListener('pointerleave', () => playAnim(img, false));
-        c.addEventListener('focusin', () => playAnim(img, true)); c.addEventListener('focusout', () => playAnim(img, false)); });
+        c.addEventListener('pointerenter', () => setAnim(img, true)); c.addEventListener('pointerleave', () => setAnim(img, false));
+        c.addEventListener('focusin', () => setAnim(img, true)); c.addEventListener('focusout', () => setAnim(img, false)); });
     }
   }
+  /* смена темы: видео нужной темы подставляется у играющих карточек сразу */
+  new MutationObserver(() => document.querySelectorAll('.card-vid').forEach(v => { if (v._on && !v._failed) { v.closest('.card-fig').classList.remove('live'); const img = v.previousElementSibling; vidPlay(img, v); } }))
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   function card(ex) {
     const x = exText(ex);
     return `<li><a class="card" href="#${ex.id}">
       <div class="card-fig${hasThumb(ex) ? ' has-photo' : ''}">${ex.model ? '<span class="tag3d"><i aria-hidden="true"></i>3D</span>' : ''}${hasThumb(ex)
-        ? `<img class="card-photo" src="img/ex/${ex.id}-${S.who}.webp"${D.THUMB_ANIMS && D.THUMB_ANIMS.includes(ex.id) ? ` data-anim="img/ex/${ex.id}-${S.who}.anim.webp"` : ''} alt="" loading="lazy" decoding="async" width="480" height="360">`
+        ? `<img class="card-photo" src="img/ex/${ex.id}-${S.who}.webp"${D.THUMB_ANIMS && D.THUMB_ANIMS.includes(ex.id) ? ` data-anim="img/ex/${ex.id}-${S.who}.anim.webp"` : ''} alt="" loading="lazy" decoding="async" width="480" height="360">${D.THUMB_VIDEOS && D.THUMB_VIDEOS.includes(ex.id) ? `<video class="card-vid" data-v="${ex.id}" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" disablepictureinpicture></video>` : ''}`
         : bodyMap(ex.muscles.primary, ex.muscles.secondary, { labels: false })}</div>
       <div class="card-body">
         <h3>${esc(x.name)}</h3>

@@ -17,7 +17,9 @@ EXERFLY.EQUIPMENT_KEYS = ['bodyweight', 'dumbbells', 'barbell', 'bench', 'bar', 
 /* у каких упражнений есть кадр для карточки каталога: img/ex/<id>-m.webp и <id>-f.webp (рендер с 3D-моделей) */
 EXERFLY.THUMBS = ['squat', 'back-squat', 'deadlift', 'romanian-deadlift', 'lunge', 'bulgarian-split-squat', 'hip-thrust', 'leg-press', 'calf-raise', 'overhead-squat', 'pistol-squat', 'kettlebell-deadlift'];
 /* у каких из них есть живой кадр (петля движения): img/ex/<id>-m.anim.webp — на компьютере при наведении, на телефоне пока карточка на экране */
-EXERFLY.THUMB_ANIMS = ['squat'];
+/* петли в виде видео MP4 (лёгкие, работают и в Safari): файлы img/ex/<id>-<m|f>-<dark|light>.mp4; если видео не запустилось — играет .anim.webp */
+EXERFLY.THUMB_VIDEOS = ['lunge', 'bulgarian-split-squat'];
+EXERFLY.THUMB_ANIMS = ['squat', 'back-squat', 'deadlift', 'romanian-deadlift', 'lunge', 'bulgarian-split-squat', 'hip-thrust', 'leg-press'];
 
 EXERFLY.EXERCISES = [
   /* ---------- ноги и ягодицы ---------- */
