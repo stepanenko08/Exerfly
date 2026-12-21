@@ -115,7 +115,7 @@ EXERFLY.EXERCISES = [
     model: { target: '0m 0.88m 0m', orbit: '30deg 82deg 3.8m', max: '7m', variants: [{ anim: 'hammer_curl', label: 'classic' }] } },
   { id: 'skull-crusher', group: 'arms', level: 2, equipment: ['barbell', 'bench'], sets: '3', reps: '10–12', rest: 60,
     muscles: { primary: ['triceps'], secondary: [] },
-    model: { target: '0m 0.7m -0.2m', orbit: '80deg 75deg 4.2m', max: '7m', variants: [{ anim: 'skull_crusher', label: 'classic' }] } },
+    model: { target: '0m 0.7m -0.2m', orbit: '80deg 75deg 4.2m', max: '7m', minPhi: 60, variants: [{ anim: 'skull_crusher', label: 'classic' }] } },
   { id: 'triceps-pushdown', group: 'arms', level: 1, equipment: ['cable'], sets: '3', reps: '12–15', rest: 60,
     muscles: { primary: ['triceps'], secondary: [] },
     model: { target: '0m 1.1m 0.3m', orbit: '40deg 80deg 5.3m', max: '9m', variants: [{ anim: 'triceps_pushdown', label: 'classic' }] } },
