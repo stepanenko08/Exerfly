@@ -141,3 +141,46 @@ EXERFLY.EXERCISES = [
     muscles: { primary: ['quads', 'hamstrings', 'glutes', 'calves'], secondary: ['abs'] },
     model: { target: '0m 0.8m 0m', orbit: '55deg 76deg 6.2m', max: '10m', variants: [{ anim: 'treadmill_run', label: 'classic' }] } }
 ];
+
+/* Дыхание в плеере: по каждой анимации — с какой доли петли (0…1) начинается фаза.
+   e — выдох (усилие), i — вдох (возврат), 's' — ровное дыхание (бег, планка и т.п.).
+   Посчитано по движению модели скриптом (tools/anim/breath.py); после пересборки 3D — пересчитать. */
+EXERFLY.BREATH = {
+  pushup: 'e0 i.5',
+  squat: 'i0 e.438 i.821',
+  squat_arms_forward: 'i0 e.489',
+  bench_press: 'i0 e.383 i.867',
+  pullup: 'e0 i.377 e.877',
+  back_squat: 'i0 e.551',
+  dumbbell_curl: 'e0 i.17 e.341 i.662 e.881',
+  bicycle_crunch: 's',
+  clean_and_jerk: 'e0 i.296 e.348 i.424 e.616 i.768',
+  treadmill_run: 's',
+  kettlebell_deadlift: 'e0 i.456',
+  overhead_squat: 'i0 e.482',
+  pistol_squat: 'e0 i.215 e.517 i.723',
+  plank: 's',
+  deadlift: 'i0 e.5',
+  lunge: 'i0 e.223 i.472 e.723',
+  overhead_press: 'e0 i.391',
+  lateral_raise: 'e0 i.396',
+  incline_dumbbell_press: 'e0 i.368',
+  romanian_deadlift: 'i0 e.56',
+  barbell_row: 'e0 i.402',
+  barbell_curl: 'e0 i.439',
+  hammer_curl: 'e0 i.241 e.478 i.741',
+  crunch: 'e0 i.438',
+  dumbbell_fly: 'i0 e.5',
+  skull_crusher: 'i0 e.5',
+  dumbbell_row: 'e0 i.414',
+  bulgarian_split_squat: 'i0 e.493',
+  hip_thrust: 'e0 i.429',
+  triceps_pushdown: 'e0 i.395',
+  face_pull: 'e0 i.438',
+  lat_pulldown: 'e0 i.421',
+  dips: 'i0 e.523',
+  hanging_leg_raise: 'e0 i.455',
+  calf_raise: 'e0 i.578',
+  leg_press: 'i0 e.53',
+  back_extension: 'i0 e.493'
+};

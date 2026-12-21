@@ -583,6 +583,7 @@
             <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
             <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
           </button>
+          <span class="breath" id="breath" aria-hidden="true" title="${esc(t.breath)}"><i></i><span></span></span>
           <input type="range" id="scrub" min="0" max="1" step="0.001" value="0" aria-label="${esc(t.phase)}">
           <div class="speed" role="group" aria-label="${esc(t.speed)}">
             ${[1, 0.5, 0.25].map(v => `<button type="button" data-speed="${v}" aria-pressed="${v === S.speed}">${v === 1 ? '1×' : v === 0.5 ? '0.5×' : '0.25×'}</button>`).join('')}
@@ -734,10 +735,28 @@
 
     });
 
+    // подсказка дыхания: «вдох / выдох» по фазе движения (таблица EXERFLY.BREATH в data.js)
+    const br = document.getElementById('breath'), brTxt = br.querySelector('span');
+    const brCache = {};
+    const brPhases = anim => brCache[anim] || (brCache[anim] = (D.BREATH && D.BREATH[anim] || '').split(' ').filter(Boolean)
+      .map(s => s === 's' ? { at: 0, k: 's' } : { at: +s.slice(1), k: s[0] }));
+    let brState = null;
+    const showBreath = k => {
+      if (k === brState) return; brState = k;
+      br.hidden = !k; if (!k) return;
+      br.dataset.k = k; brTxt.textContent = k === 'e' ? t.exhale : k === 'i' ? t.inhale : t.breatheSteady;
+    };
+    showBreath(null);
+
     (function tick(now) {
       if (!mv.isConnected) return;
       const d = mv.duration || 0;
       if (d && !dragging) scrub.value = ((mv.currentTime % d) / d).toFixed(3);
+      if (d) {
+        const ph = brPhases(mv.animationName), f = (mv.currentTime % d) / d;
+        let k = null; for (const p of ph) if (p.at <= f + 1e-4) k = p.k;
+        showBreath(k);
+      }
       if (overlay.length) {
         const k = S.glow ? 1 : 0;                       // ровная подсветка, без мигания
         // в режиме подсветки тело приглушается, чтобы мышцы читались лучше
