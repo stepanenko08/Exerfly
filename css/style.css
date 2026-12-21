@@ -43,6 +43,9 @@
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; } /* без синей вспышки при нажатии на телефоне */
 body { margin: 0; background: var(--bg); color: var(--ink); font: 500 16px/1.55 var(--f-body); }
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }   /* футер прижат к низу, даже когда страница короткая */
+main#app { flex: 1 0 auto; }
+.site-footer { margin-top: auto; }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--heat); outline-offset: 2px; }
