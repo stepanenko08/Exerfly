@@ -509,6 +509,8 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .fav-btn:active .heart, .fav-big:active .heart { transform: scale(.82); }
 .fav-pill .heart { width: 16px; height: 16px; }
 .fav-btn.pop .heart, .fav-big.pop .heart { animation: heart-pop .45s ease-out; }
+.fav-btn.unpop .heart, .fav-big.unpop .heart { animation: heart-unpop .45s ease-in-out; }
+@keyframes heart-unpop { 0% { scale: 1; rotate: 0deg; } 30% { scale: .65; rotate: -14deg; } 60% { scale: .9; rotate: 10deg; } 100% { scale: 1; rotate: 0deg; } }
 @keyframes heart-pop { 0% { scale: .8; } 45% { scale: 1.45; } 75% { scale: .94; } 100% { scale: 1; } }
 .fav-empty .heart { width: 44px; height: 44px; color: var(--heat); stroke-width: 1.4; margin-bottom: 4px; }
 .ex-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }

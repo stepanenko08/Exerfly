@@ -567,8 +567,8 @@
     const on = FAV.has(ex.id), t = T(), name = exText(ex).name;
     return `<button type="button" class="${cls}" data-act="fav" data-v="${ex.id}" aria-pressed="${on}" aria-label="${esc((on ? t.removeFav : t.addFav) + ': ' + name)}" title="${esc(on ? t.removeFav : t.addFav)}">${HEART}${cls === 'fav-big' ? `<span>${esc(on ? t.inFav : t.addFav)}</span>` : ''}</button>`;
   }
-  /* сердечко слегка «выпрыгивает» вперёд, когда упражнение добавили в избранное */
-  function popHeart(btn) { if (btn && btn.getAttribute('aria-pressed') === 'true') btn.classList.add('pop'); }
+  /* сердечко: добавили в избранное — слегка «выпрыгивает» вперёд, убрали — сжимается и покачивается */
+  function popHeart(btn) { if (btn) btn.classList.add(btn.getAttribute('aria-pressed') === 'true' ? 'pop' : 'unpop'); }
   function toggleFav(id) {
     const on = !FAV.has(id);
     on ? FAV.add(id) : FAV.delete(id);
