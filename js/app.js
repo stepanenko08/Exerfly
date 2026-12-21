@@ -131,9 +131,14 @@
     nav.setAttribute('aria-label', t.mainNav);
     nav.innerHTML = `<ul>
         <li><a href="#" data-nav="ex">${esc(t.navExercises)}</a></li>
-        <li><a href="#account" data-nav="account" class="nav-acc">${ACC.user ? `<span class="ava" aria-hidden="true">${esc(initial())}</span>` : ''}${esc(t.navProfile)}</a></li>
         ${[t.navPrograms, t.navQuiz].map(x => `<li><span class="soon" aria-disabled="true">${esc(x)}<small>${esc(t.soon)}</small></span></li>`).join('')}
       </ul>`;
+    /* «Профиль» — справа, перед темой и языком */
+    let me = document.getElementById('nav-me');
+    if (!me) { me = document.createElement('a'); me.id = 'nav-me'; me.className = 'nav-me'; me.href = '#account'; me.dataset.nav = 'account'; themeBtn.before(me); }
+    me.classList.toggle('in', !!ACC.user);
+    me.title = ACC.user ? (ACC.user.name || ACC.user.email) : t.navProfile;
+    me.innerHTML = `${ACC.user ? ME_ON : ME}<span class="lbl">${esc(t.navProfile)}</span>`;
     syncNav();
     document.getElementById('skip').textContent = t.skip;
     document.getElementById('logo-link').setAttribute('aria-label', t.homeLabel);
@@ -790,11 +795,12 @@
   /* ---------- личный кабинет ---------- */
   const fill = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => o[k] != null ? o[k] : m);
   const initial = () => { const u = ACC.user; const n = (u && (u.name || u.email)) || '?'; return n.trim().charAt(0).toUpperCase(); };
+  const ME = '<svg class="me-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.9"/><path d="M4.6 20.2c.9-3.9 3.9-6.1 7.4-6.1s6.5 2.2 7.4 6.1"/></svg>';
+  const ME_ON = ME.replace('class="me-ico"', 'class="me-ico on"');
   const isAccPage = () => location.hash.slice(1) === 'account';
   function syncNav() {
-    const nav = document.getElementById('nav'); if (!nav) return;
     const cur = isAccPage() ? 'account' : 'ex';
-    nav.querySelectorAll('[data-nav]').forEach(a => { if (a.dataset.nav === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    document.querySelectorAll('#nav [data-nav], #nav-me').forEach(a => { if (a.dataset.nav === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   }
   const GOOGLE_G = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
   const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -815,16 +821,16 @@
     document.title = t.navProfile + ' · Exerfly';
     let body;
     if (ACC.failed && !ACC.api) {
-      body = `<header class="acc-head"><h1 tabindex="-1">${esc(t.navProfile)}</h1></header>
-        <div class="box acc-card"><p class="acc-msg">${esc(a.failed)}</p><button type="button" class="btn" data-acc="reload">${esc(a.retry)}</button></div>`;
+      body = `<header class="acc-head center"><h1 tabindex="-1">${esc(t.navProfile)}</h1></header>
+        <div class="box acc-card center"><p class="acc-msg">${esc(a.failed)}</p><button type="button" class="btn" data-acc="reload">${esc(a.retry)}</button></div>`;
     } else if (!ACC.api) {
-      body = `<header class="acc-head"><h1 tabindex="-1">${esc(t.navProfile)}</h1></header>
-        <div class="box acc-card"><p class="acc-msg acc-wait">${esc(a.loading)}</p></div>`;
+      body = `<header class="acc-head center"><h1 tabindex="-1">${esc(t.navProfile)}</h1></header>
+        <div class="box acc-card center"><p class="acc-msg acc-wait">${esc(a.loading)}</p></div>`;
     } else if (!u) {
       const m = ACC.mode, reset = m === 'reset';
       const title = reset ? a.resetTitle : m === 'up' ? a.signUpTitle : a.signInTitle;
-      body = `<header class="acc-head"><p class="eyebrow">${esc(t.navProfile)}</p><h1 tabindex="-1">${esc(title)}</h1><p class="lead">${esc(reset ? a.resetLead : a.lead)}</p></header>
-        <div class="box acc-card">
+      body = `<header class="acc-head center"><p class="eyebrow">${esc(t.navProfile)}</p><h1 tabindex="-1">${esc(title)}</h1><p class="lead">${esc(reset ? a.resetLead : a.lead)}</p></header>
+        <div class="box acc-card center">
           ${reset ? '' : `<div class="seg acc-tabs" role="group" aria-label="${esc(t.navProfile)}">
             <button type="button" data-acc="in" aria-pressed="${m === 'in'}">${esc(a.signInTitle)}</button>
             <button type="button" data-acc="up" aria-pressed="${m === 'up'}">${esc(a.signUpTitle)}</button>
@@ -951,6 +957,7 @@
   function route(keepScroll) {
     const id = decodeURIComponent(location.hash.slice(1));
     if (id === 'account') {
+      if (keepScroll !== true) { ACC.mode = 'in'; ACC.err = ''; ACC.sent = ''; }
       if (onCatalog) catalogScroll = window.scrollY;
       onCatalog = false; renderAccount();
       if (keepScroll !== true) window.scrollTo(0, 0);
