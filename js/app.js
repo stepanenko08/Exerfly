@@ -139,6 +139,15 @@
     me.classList.toggle('in', !!ACC.user);
     me.title = ACC.user ? (ACC.user.name || ACC.user.email) : t.navProfile;
     me.innerHTML = `${ACC.user ? ME_ON : ME}<span class="lbl">${esc(t.navProfile)}</span>`;
+    /* телефон: те же разделы — нижней панелью с иконками */
+    const tb = document.getElementById('tabbar');
+    tb.setAttribute('aria-label', t.mainNav);
+    const soonTab = (ico, x) => `<li><span class="tab soon" aria-disabled="true">${ico}<span class="tl">${esc(x)}</span><small>${esc(t.soon)}</small></span></li>`;
+    tb.innerHTML = `<ul>
+        <li><a class="tab" href="#" data-nav="ex">${TAB_EX}<span class="tl">${esc(t.navExercises)}</span></a></li>
+        ${soonTab(TAB_PROG, t.navPrograms)}${soonTab(TAB_QUIZ, t.tabQuiz || t.navQuiz)}
+        <li><a class="tab${ACC.user ? ' in' : ''}" href="#account" data-nav="account">${ACC.user ? ME_ON : ME}<span class="tl">${esc(t.navProfile)}</span></a></li>
+      </ul>`;
     syncNav();
     document.getElementById('skip').textContent = t.skip;
     document.getElementById('logo-link').setAttribute('aria-label', t.homeLabel);
@@ -146,7 +155,7 @@
     themeBtn.setAttribute('aria-label', t.darkMode);
     themeBtn.title = t.darkMode;
     langBox.innerHTML = `
-      <button type="button" class="lang-btn" id="lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(t.language)}: ${esc(L().name)}">${globe}${L().short}${chev}</button>
+      <button type="button" class="lang-btn" id="lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(t.language)}: ${esc(L().name)}">${globe}<span class="lb-code">${L().short}</span>${chev}</button>
       <ul class="lang-menu" id="lang-menu" role="listbox" aria-label="${esc(t.language)}" hidden>
         ${LANGS.map(k => `<li><button type="button" role="option" data-lang="${k}" aria-selected="${k === S.lang}"><span class="code">${D.LANG[k].short}</span>${esc(D.LANG[k].name)}${check}</button></li>`).join('')}
       </ul>`;
@@ -797,10 +806,14 @@
   const initial = () => { const u = ACC.user; const n = (u && (u.name || u.email)) || '?'; return n.trim().charAt(0).toUpperCase(); };
   const ME = '<svg class="me-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.9"/><path d="M4.6 20.2c.9-3.9 3.9-6.1 7.4-6.1s6.5 2.2 7.4 6.1"/></svg>';
   const ME_ON = ME.replace('class="me-ico"', 'class="me-ico on"');
+  // иконки нижней панели (телефон): гантель, список программ, подбор (ползунки)
+  const TAB_EX = '<svg class="me-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5v5M6.5 7v10M17.5 7v10M20.5 9.5v5M6.5 12h11"/></svg>';
+  const TAB_PROG = '<svg class="me-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3.8" width="15" height="16.6" rx="2.6"/><path d="M8.5 9h7M8.5 12.6h7M8.5 16.2h4"/></svg>';
+  const TAB_QUIZ = '<svg class="me-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.1"/><circle cx="9" cy="17" r="2.1"/></svg>';
   const isAccPage = () => location.hash.slice(1) === 'account';
   function syncNav() {
     const cur = isAccPage() ? 'account' : 'ex';
-    document.querySelectorAll('#nav [data-nav], #nav-me').forEach(a => { if (a.dataset.nav === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    document.querySelectorAll('#nav [data-nav], #nav-me, #tabbar [data-nav]').forEach(a => { if (a.dataset.nav === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   }
   const GOOGLE_G = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
   const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -954,7 +967,18 @@
 
   /* ---------- роутер ---------- */
   let catalogScroll = 0, onCatalog = true, firstRoute = true;
+  /* нижняя панель (телефон): на странице упражнения уезжает при прокрутке вниз, возвращается при прокрутке вверх */
+  const tabbarEl = document.getElementById('tabbar');
+  let tbLastY = window.scrollY;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY, dy = y - tbLastY;
+    if (Math.abs(dy) < 6) return;
+    tbLastY = y;
+    const away = !!app.querySelector('.stage') && dy > 0 && y > 60;
+    tabbarEl.classList.toggle('away', away);
+  }, { passive: true });
   function route(keepScroll) {
+    tabbarEl.classList.remove('away'); tbLastY = window.scrollY;
     const id = decodeURIComponent(location.hash.slice(1));
     if (id === 'account') {
       if (keepScroll !== true) { ACC.mode = 'in'; ACC.err = ''; ACC.sent = ''; }

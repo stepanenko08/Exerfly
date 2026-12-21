@@ -1,7 +1,7 @@
 EXERFLY.LANG.uk = {
   name: 'Українська', short: 'UA', locale: 'uk',
   ui: {
-    navExercises: 'Вправи', navPrograms: 'Програми', navQuiz: 'Підбір тренування', navProfile: 'Профіль', soon: 'скоро',
+    navExercises: 'Вправи', navPrograms: 'Програми', navQuiz: 'Підбір тренування', navProfile: 'Профіль', tabQuiz: 'Підбір', soon: 'скоро',
     heroEyebrow: 'Каталог вправ', heroTitle: 'Тренуйся правильно. Бач, що працює.',
     heroLead: 'Техніка, задіяні м’язи та рекомендації щодо підходів для популярних вправ у залі та вдома.',
     statGroups: 'груп м’язів', stat3d: 'з 3D-анімацією',

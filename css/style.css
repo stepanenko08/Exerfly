@@ -597,3 +597,41 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .acc-stat span { color: var(--muted); font-weight: 600; }
 .acc-soon { margin: 0; padding-top: 14px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .acc-wait::before { animation: none; } }
+
+/* ---------- нижняя панель разделов (телефон) ---------- */
+.tabbar { display: none; }
+@media (max-width: 767px) {
+  :root { --tabbar-h: 58px; }
+  /* шапка — одна строка: знак + название, тема, язык (только глобус) */
+  .nav, .nav-me { display: none; }
+  .site-header .wrap { flex-wrap: nowrap; padding-block: 10px; }
+  .lang-btn { width: 40px; padding: 0; justify-content: center; }
+  .lang-btn .lb-code, .lang-btn .chev { display: none; }
+
+  .tabbar {
+    display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    padding: 0 max(6px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(6px, env(safe-area-inset-left, 0px));
+    background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--line); transition: transform .25s ease;
+  }
+  .tabbar.away { transform: translateY(100%); }
+  .tabbar ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: var(--tabbar-h); margin: 0; padding: 0; list-style: none; }
+  .tabbar li { display: flex; min-width: 0; }
+  .tabbar .tab {
+    position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    color: var(--muted); text-decoration: none; -webkit-tap-highlight-color: transparent;
+  }
+  .tab .me-ico { width: 23px; height: 23px; padding: 3px 14px; box-sizing: content-box; border-radius: 999px; transition: background-color .2s, color .2s; }
+  .tab .tl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 11px/1.1 var(--f-body); }
+  .tabbar .tab[aria-current="page"] { color: var(--heat-ink); }
+  .tab[aria-current="page"] .me-ico { background: color-mix(in srgb, var(--heat) 15%, transparent); }
+  .tabbar .tab.soon { color: color-mix(in srgb, var(--muted) 50%, var(--bg)); }
+  .tab.soon small {
+    position: absolute; top: 3px; left: calc(50% + 6px); padding: 1px 5px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg);
+    font: 700 8.5px/1.3 var(--f-body); text-transform: uppercase; letter-spacing: .05em; color: var(--muted);
+  }
+  /* место под панель: страница, уведомления */
+  body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); }
+  .toast { bottom: calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) { .tabbar { transition: none; } }

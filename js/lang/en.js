@@ -1,7 +1,7 @@
 EXERFLY.LANG.en = {
   name: 'English', short: 'EN', locale: 'en',
   ui: {
-    navExercises: 'Exercises', navPrograms: 'Programs', navQuiz: 'Workout finder', navProfile: 'Profile', soon: 'soon',
+    navExercises: 'Exercises', navPrograms: 'Programs', navQuiz: 'Workout finder', navProfile: 'Profile', tabQuiz: 'Finder', soon: 'soon',
     heroEyebrow: 'Exercise library', heroTitle: 'Train right. See what works.',
     heroLead: 'Technique, target muscles and recommended sets for popular gym and home exercises.',
     statGroups: 'muscle groups', stat3d: 'with 3D animation',

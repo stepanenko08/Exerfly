@@ -1,7 +1,7 @@
 EXERFLY.LANG.sk = {
   name: 'Slovenčina', short: 'SK', locale: 'sk',
   ui: {
-    navExercises: 'Cviky', navPrograms: 'Programy', navQuiz: 'Výber tréningu', navProfile: 'Profil', soon: 'čoskoro',
+    navExercises: 'Cviky', navPrograms: 'Programy', navQuiz: 'Výber tréningu', navProfile: 'Profil', tabQuiz: 'Výber', soon: 'čoskoro',
     heroEyebrow: 'Katalóg cvikov', heroTitle: 'Cvič správne. Vidíš, čo pracuje.',
     heroLead: 'Technika, zapojené svaly a odporúčané série pre populárne cviky v posilňovni aj doma.',
     statGroups: 'svalových skupín', stat3d: 's 3D animáciou',

@@ -1,7 +1,7 @@
 EXERFLY.LANG.ru = {
   name: 'Русский', short: 'RU', locale: 'ru',
   ui: {
-    navExercises: 'Упражнения', navPrograms: 'Программы', navQuiz: 'Подбор тренировки', navProfile: 'Профиль', soon: 'скоро',
+    navExercises: 'Упражнения', navPrograms: 'Программы', navQuiz: 'Подбор тренировки', navProfile: 'Профиль', tabQuiz: 'Подбор', soon: 'скоро',
     heroEyebrow: 'Каталог упражнений', heroTitle: 'Тренируйся правильно. Видь, что работает.',
     heroLead: 'Техника, задействованные мышцы и рекомендации по подходам для популярных упражнений в зале и дома.',
     statGroups: 'групп мышц', stat3d: 'с 3D-анимацией',
