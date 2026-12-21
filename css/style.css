@@ -659,6 +659,10 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
     position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
     color: var(--muted); text-decoration: none; -webkit-tap-highlight-color: transparent;
   }
+  .tabbar .tab[data-nav="ex"].go .me-ico > * { animation: tab-lift .55s ease-in-out; }
+  .tabbar .tab[data-nav="account"].go .me-ico > * { animation: tab-hop .45s ease-in-out; }
+  @keyframes tab-lift { 0%, 100% { translate: 0 0; } 35% { translate: 0 -4px; } 55% { translate: 0 -3.4px; } 80% { translate: 0 1px; } }
+  @keyframes tab-hop { 0%, 100% { translate: 0 0; } 40% { translate: 0 -2.5px; } 75% { translate: 0 .8px; } }
   .tab .me-ico { width: 23px; height: 23px; padding: 3px 14px; box-sizing: content-box; border-radius: 999px; transition: background-color .2s, color .2s; }
   .tab .tl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 11px/1.1 var(--f-body); }
   .tabbar .tab[aria-current="page"] { color: var(--heat-ink); }

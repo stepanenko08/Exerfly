@@ -589,9 +589,8 @@
     else if (act === 'fav') toggleFav(v);
     else if (act === 'favonly') S.favOnly = !S.favOnly;
     else if (act === 'who') {
-      // телефон (значки): как у темы — нажатие на любой значок переключает пол
-      if (narrowMQ.matches) v = S.who === 'm' ? 'f' : 'm';
-      if (S.who === v) return; S.who = v; store.set('exerfly-character', v); window.dispatchEvent(new Event('exerfly-who')); }
+      // как у темы: нажатие на любую из двух кнопок (значки на телефоне, слова на компьютере) переключает пол
+      v = S.who === 'm' ? 'f' : 'm'; S.who = v; store.set('exerfly-character', v); window.dispatchEvent(new Event('exerfly-who')); }
     else if (act === 'clear-q') {
       S.q = ''; const inMini = !!el.closest('.mini-search');
       ['q', 'q2'].forEach(id => { const i = document.getElementById(id); if (i) i.value = ''; });
@@ -1098,6 +1097,11 @@
   /* нижняя панель (телефон): на странице упражнения уезжает при прокрутке вниз, возвращается при прокрутке вверх */
   const tabbarEl = document.getElementById('tabbar');
   let tbLastY = window.scrollY;
+  /* при нажатии на вкладку её значок коротко двигается (гантель «поднимается») */
+  tabbarEl.addEventListener('click', e => {
+    const a = e.target.closest('a.tab'); if (!a) return;
+    a.classList.remove('go'); void a.offsetWidth; a.classList.add('go');
+  });
   window.addEventListener('scroll', () => {
     const y = window.scrollY, dy = y - tbLastY;
     /* в самом низу панель всегда видна, иначе под футером остаётся пустое место под неё */
