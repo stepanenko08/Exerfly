@@ -656,7 +656,7 @@
         <model-viewer id="mv" src="${MODELS[S.who]}" animation-name="${md.variants[0].anim}" autoplay camera-controls
           environment-image="neutral" exposure="1.05" shadow-intensity="1.1" shadow-softness="0.9" field-of-view="28deg"
           camera-target="${md.target}" camera-orbit="${camOrbit(md)}" min-camera-orbit="auto 20deg 1.5m" max-camera-orbit="auto 88deg ${camMax(md)}"
-          interaction-prompt="none" touch-action="pan-y" alt="${esc(x.name)}"></model-viewer>
+          interaction-prompt="none" disable-tap touch-action="pan-y" alt="${esc(x.name)}"></model-viewer>
         <span class="hint" aria-hidden="true">${esc(t.drag)} · ${esc(t.keysHint)}</span>
         <div class="stage-top">
           <div class="seg who" role="group" aria-label="${esc(t.character)}">
