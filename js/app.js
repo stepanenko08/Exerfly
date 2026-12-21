@@ -992,7 +992,7 @@
         <p class="acc-note">${esc(a.guestNote)}</p>`;
     } else {
       const name = u.name || '';
-      body = `<header class="acc-head acc-hello"><span class="ava big" aria-hidden="true">${esc(initial())}</span>
+      body = `<header class="acc-head acc-hello"><span class="ava big"${helloAttr()} aria-hidden="true">${esc(initial())}</span>
           <div><p class="eyebrow">${esc(a.profile)}</p><h1 tabindex="-1">${esc(name ? fill(a.hello, { name }) : a.helloNoName)}</h1></div></header>
         <div class="acc-grid">
           <section class="box acc-card">
@@ -1064,6 +1064,25 @@
     else if (m === 'up') accRun(() => ACC.api.signUp(name, email, pass, localFav()));
     else accRun(() => ACC.api.signIn(email, pass, localFav()));
   });
+  /* только что вошли: буква аватара «выскакивает», вокруг разлетаются блески.
+     Страница может перерисоваться во время анимации — отрицательная задержка продолжает её с того же места */
+  function helloAttr() {
+    const passed = Date.now() - (ACC.hello || 0);
+    return passed < 900 ? ` data-hello style="animation-delay:-${passed}ms"` : '';
+  }
+  function helloSparks() {
+    const ava = app.querySelector('.ava.big'); if (!ava) return;
+    window.scrollTo(0, 0); // после формы страница может быть прокручена — иначе аватар под шапкой
+    const r = ava.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    for (let i = 0; i < 18; i++) {
+      const angle = i / 18 * Math.PI * 2, far = i % 2 ? 58 : 82, size = i % 3 === 0 ? 17 : i % 3 === 1 ? 12 : 9;
+      const s = document.createElement('span');
+      s.className = 'hello-star'; s.setAttribute('aria-hidden', 'true');
+      s.style.cssText = `left:${cx - size / 2}px;top:${cy - size / 2}px;width:${size}px;height:${size}px;background:${i % 2 ? '#ffc233' : 'var(--heat)'};animation-delay:${150 + (i % 4) * 60}ms;--dx:${Math.cos(angle) * far}px;--dy:${Math.sin(angle) * far}px`;
+      s.addEventListener('animationend', () => s.remove());
+      document.body.appendChild(s);
+    }
+  }
   /* изменения аккаунта (вход, выход, данные с другого устройства) */
   function onAccount(user, data) {
     const was = ACC.user, before = [...FAV].sort().join(), first = !ACC.ready;
@@ -1074,7 +1093,7 @@
     const userChanged = !!was !== !!user || (was && user && (was.uid !== user.uid || was.name !== user.name));
     if (userChanged) {
       renderHeader();
-      if (user && !was && isAccPage() && ACC.busy) toast(T().acc.signedIn);
+      if (user && !was && isAccPage() && ACC.busy) { toast(T().acc.signedIn); ACC.hello = Date.now(); requestAnimationFrame(helloSparks); }
     }
     if (isAccPage()) { if (first || userChanged || favChanged) { ACC.err = ''; renderAccount(); } }
     else if (favChanged) {

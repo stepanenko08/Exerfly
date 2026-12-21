@@ -570,6 +570,18 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 }
 .ava { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--heat); color: #fff; font: 800 11px/1 var(--f-body); flex: none; }
 .ava.big { width: 56px; height: 56px; font-size: 24px; }
+/* вход в аккаунт */
+.ava.big[data-hello] { animation: ava-hello .9s ease-out both; }
+@keyframes ava-hello { 0% { scale: 0; rotate: -40deg; } 45% { scale: 1.35; rotate: 8deg; } 70% { scale: .92; rotate: -3deg; } 100% { scale: 1; rotate: 0deg; } }
+.hello-star { position: fixed; z-index: 100; pointer-events: none; opacity: 0;
+  clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%);
+  animation: hello-burst 1s cubic-bezier(.2, .7, .4, 1) forwards; }
+@keyframes hello-burst {
+  0% { opacity: 0; transform: scale(.2); }
+  20% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.6) rotate(180deg); }
+}
 .acc { padding-bottom: 48px; }
 .acc-head { display: grid; gap: 10px; margin: 24px 0 22px; max-width: 520px; }
 .acc-head .eyebrow, .acc-head .lead { margin: 0; }
