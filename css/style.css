@@ -100,11 +100,25 @@ main:focus { outline: none; }
 .theme-toggle svg { position: relative; justify-self: center; width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: stroke .2s; }
 .theme-toggle[aria-checked="false"] .i-sun, .theme-toggle[aria-checked="true"] .i-moon { stroke: var(--ink); }
 .theme-toggle[aria-checked="false"] .pill-bg { transform: translateX(34px); }
-/* смена темы кругом: снимки не растворяются друг в друге, солнце и луна поворачиваются */
+/* смена темы кругом: снимки не растворяются друг в друге */
 .theme-anim::view-transition-old(root), .theme-anim::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-.theme-toggle svg { transition: stroke .2s, rotate .65s cubic-bezier(.34, 1.56, .64, 1); }
-.theme-toggle[aria-checked="false"] .i-sun { rotate: 90deg; }
-.theme-toggle[aria-checked="true"] .i-moon { rotate: -20deg; }
+/* на светлую: солнце раскручивается, лучи выстреливают; луна неподвижна */
+.theme-toggle.go-light .i-sun { animation: sun-spin .9s cubic-bezier(.34, 1.4, .64, 1); }
+.theme-toggle.go-light .i-sun circle { transform-origin: 12px 12px; animation: sun-core .9s ease; }
+@keyframes sun-spin { from { rotate: -180deg; scale: .55; } 60% { scale: 1.25; } to { rotate: 0deg; scale: 1; } }
+@keyframes sun-core { 0%, 100% { transform: scale(1); } 35% { transform: scale(.55); } 70% { transform: scale(1.3); } }
+/* на тёмную: луна сжимается и вырастает, вокруг вспыхивают и падают звёзды; солнце неподвижно */
+.theme-toggle.go-dark .i-moon { animation: moon-pop .8s ease; }
+@keyframes moon-pop { 0%, 100% { scale: 1; } 35% { scale: .6; } 70% { scale: 1.28; } }
+.theme-star { position: fixed; z-index: 100; pointer-events: none; background: #ffd66b; opacity: 0;
+  clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%);
+  animation: star-fall 1.25s ease-in forwards; }
+@keyframes star-fall {
+  0% { opacity: 0; transform: scale(0) rotate(0deg); }
+  20% { opacity: 1; transform: scale(1.3) rotate(45deg); }
+  35% { opacity: 1; transform: scale(1) rotate(60deg); }
+  100% { opacity: 0; transform: translate(var(--drift), var(--fall)) scale(.4) rotate(220deg); }
+}
 .theme-toggle:hover { border-color: color-mix(in srgb, var(--ink) 35%, var(--line)); }
 
 .lang-dd { position: relative; }

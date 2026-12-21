@@ -114,17 +114,36 @@
     const fav = document.getElementById('favicon');
     if (fav) fav.href = `assets/logo/favicon-${theme}.svg`;
   }
+  /* значки переключателя: на светлую оживает только солнце, на тёмную — только луна и вокруг неё падают звёзды */
+  function animateThemeIcons(theme) {
+    themeBtn.classList.remove('go-light', 'go-dark'); void themeBtn.offsetWidth; // чтобы анимация началась заново
+    themeBtn.classList.add('go-' + theme);
+    document.querySelectorAll('.theme-star').forEach(s => s.remove());
+    if (theme !== 'dark') return;
+    const r = themeBtn.querySelector('.i-moon').getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    // [смещение x, y от центра луны, размер, задержка мс, высота падения, снос вбок]
+    [[-20, -8, 10, 180, 64, -8], [17, -13, 8, 260, 78, 6], [22, 8, 11, 340, 58, 12], [-13, 15, 7, 420, 72, -4],
+     [3, -20, 7, 300, 92, 2], [-27, 7, 6, 500, 56, -10], [10, 19, 9, 560, 66, 5]].forEach(([x, y, size, delay, fall, drift]) => {
+      const s = document.createElement('span');
+      s.className = 'theme-star'; s.setAttribute('aria-hidden', 'true');
+      s.style.cssText = `left:${cx + x - size / 2}px;top:${cy + y - size / 2}px;width:${size}px;height:${size}px;animation-delay:${delay}ms;--fall:${fall}px;--drift:${drift}px`;
+      s.addEventListener('animationend', () => s.remove());
+      document.body.appendChild(s);
+    });
+  }
   /* смена темы: новая тема расходится кругом от переключателя (View Transitions; старый браузер — меняется сразу) */
   let themeAnim = null;
   themeBtn.addEventListener('click', () => {
     const next = currentTheme() === 'dark' ? 'light' : 'dark';
-    if (!document.startViewTransition) { applyTheme(next, true); return; }
+    const change = () => { applyTheme(next, true); animateThemeIcons(next); };
+    if (!document.startViewTransition) { change(); return; }
     if (themeAnim) themeAnim.skipTransition();
     const root = document.documentElement, r = themeBtn.getBoundingClientRect();
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     const end = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
     root.classList.add('theme-anim');
-    const vt = themeAnim = document.startViewTransition(() => applyTheme(next, true));
+    const vt = themeAnim = document.startViewTransition(change);
     vt.ready.then(() => root.animate(
       { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
       { duration: 650, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'both', pseudoElement: '::view-transition-new(root)' }
