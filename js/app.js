@@ -449,22 +449,21 @@
     const seg = whoSeg(list);
     return seg ? `<div class="who-bar">${seg}</div>` : '';
   }
-  /* живой кадр: подмена картинки на петлю движения (компьютер — наведение, телефон — карточка видна на экране) */
+  /* живой кадр: подмена картинки на петлю движения — везде (компьютер, планшет, телефон) играет, пока карточка видна на экране;
+     без IntersectionObserver (старый браузер) — запасной вариант: по наведению */
   let cardAnimIO = null;
   const playAnim = (img, on) => { const a = img.dataset.anim, st = a.replace('.anim.webp', '.webp'); const want = on ? a : st; if (img.getAttribute('src') !== want) img.src = want; };
   function bindCardAnims(root) {
     if (cardAnimIO) { cardAnimIO.disconnect(); cardAnimIO = null; }
     const imgs = [...root.querySelectorAll('img.card-photo[data-anim]')];
     if (!imgs.length) return;
-    // телефон/планшет (узкий экран или сенсор) — играет, пока карточка на экране; компьютер с мышью — при наведении
-    const inViewMode = matchMedia('(max-width: 767px), (hover: none), (pointer: coarse)').matches;
-    if (!inViewMode) {
+    if (window.IntersectionObserver) {
+      cardAnimIO = new IntersectionObserver(es => es.forEach(e => playAnim(e.target, e.intersectionRatio >= 0.6)), { threshold: [0, 0.6] });
+      imgs.forEach(img => cardAnimIO.observe(img));
+    } else {
       imgs.forEach(img => { const c = img.closest('li');
         c.addEventListener('pointerenter', () => playAnim(img, true)); c.addEventListener('pointerleave', () => playAnim(img, false));
         c.addEventListener('focusin', () => playAnim(img, true)); c.addEventListener('focusout', () => playAnim(img, false)); });
-    } else if (window.IntersectionObserver) {
-      cardAnimIO = new IntersectionObserver(es => es.forEach(e => playAnim(e.target, e.intersectionRatio >= 0.6)), { threshold: [0, 0.6] });
-      imgs.forEach(img => cardAnimIO.observe(img));
     }
   }
   function card(ex) {
