@@ -572,6 +572,8 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .ava.big { width: 56px; height: 56px; font-size: 24px; }
 /* окно «Выйти из аккаунта?» */
 .ask { padding: 0; width: min(360px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+/* место под полосу прокрутки есть всегда — иначе между длинной и короткой страницей всё сдвигается по горизонтали */
+html { scrollbar-gutter: stable; }
 .ask::backdrop { background: rgba(0, 0, 0, .55); }
 .ask[open] { animation: ask-in .22s cubic-bezier(.2, .8, .2, 1); }
 @keyframes ask-in { from { opacity: 0; scale: .94; } }
