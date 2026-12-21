@@ -110,9 +110,16 @@ main:focus { outline: none; }
 /* на тёмную: луна сжимается и вырастает, вокруг вспыхивают и падают звёзды; солнце неподвижно */
 .theme-toggle.go-dark .i-moon { animation: moon-pop .8s ease; }
 @keyframes moon-pop { 0%, 100% { scale: 1; } 35% { scale: .6; } 70% { scale: 1.28; } }
-.theme-star { position: fixed; z-index: 100; pointer-events: none; background: #ffd66b; opacity: 0;
+.theme-star { position: fixed; z-index: 100; pointer-events: none; background: #000; opacity: 0;
   clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%);
   animation: star-fall 1.25s ease-in forwards; }
+.theme-star.spark { animation: star-spark .55s ease-in-out forwards; }
+/* звёзды у солнца и луны: белые в чёрной рамке (чёрная звезда, внутри белая поменьше — тень и border форму clip-path не обводят) */
+.theme-star::after { content: ""; position: absolute; inset: 0; background: #fff; clip-path: inherit; scale: .66; }
+@keyframes star-spark {
+  0%, 100% { opacity: 0; transform: scale(0) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.25) rotate(45deg); }
+}
 @keyframes star-fall {
   0% { opacity: 0; transform: scale(0) rotate(0deg); }
   20% { opacity: 1; transform: scale(1.3) rotate(45deg); }

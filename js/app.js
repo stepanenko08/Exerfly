@@ -119,7 +119,19 @@
     themeBtn.classList.remove('go-light', 'go-dark'); void themeBtn.offsetWidth; // чтобы анимация началась заново
     themeBtn.classList.add('go-' + theme);
     document.querySelectorAll('.theme-star').forEach(s => s.remove());
-    if (theme !== 'dark') return;
+    if (theme !== 'dark') {
+      // золотые блески вокруг солнца, пока оно раскручивается
+      const b = themeBtn.querySelector('.i-sun').getBoundingClientRect();
+      const sx = b.left + b.width / 2, sy = b.top + b.height / 2;
+      [[-16, -12, 11, 120], [16, -11, 10, 260], [17, 11, 11, 400], [-15, 12, 9, 520], [1, -19, 9, 640], [0, 18, 8, 320]].forEach(([x, y, size, delay]) => {
+        const s = document.createElement('span');
+        s.className = 'theme-star spark sun'; s.setAttribute('aria-hidden', 'true');
+        s.style.cssText = `left:${sx + x - size / 2}px;top:${sy + y - size / 2}px;width:${size}px;height:${size}px;animation-delay:${delay}ms`;
+        s.addEventListener('animationend', () => s.remove());
+        document.body.appendChild(s);
+      });
+      return;
+    }
     const r = themeBtn.querySelector('.i-moon').getBoundingClientRect();
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     // [смещение x, y от центра луны, размер, задержка мс, высота падения, снос вбок]
@@ -128,6 +140,14 @@
       const s = document.createElement('span');
       s.className = 'theme-star'; s.setAttribute('aria-hidden', 'true');
       s.style.cssText = `left:${cx + x - size / 2}px;top:${cy + y - size / 2}px;width:${size}px;height:${size}px;animation-delay:${delay}ms;--fall:${fall}px;--drift:${drift}px`;
+      s.addEventListener('animationend', () => s.remove());
+      document.body.appendChild(s);
+    });
+    // мелкие блески вплотную к луне: мигают на месте, пока она сжимается и растёт
+    [[-13, -10, 7, 0], [12, -8, 6, 140], [13, 9, 5, 280], [-12, 9, 6, 400], [1, -15, 5, 520], [-16, 0, 4, 640]].forEach(([x, y, size, delay]) => {
+      const s = document.createElement('span');
+      s.className = 'theme-star spark'; s.setAttribute('aria-hidden', 'true');
+      s.style.cssText = `left:${cx + x - size / 2}px;top:${cy + y - size / 2}px;width:${size}px;height:${size}px;animation-delay:${delay}ms`;
       s.addEventListener('animationend', () => s.remove());
       document.body.appendChild(s);
     });
