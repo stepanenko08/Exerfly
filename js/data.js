@@ -14,6 +14,9 @@ EXERFLY.MUSCLE_KEYS = ['chest', 'shoulders', 'biceps', 'triceps', 'forearms', 'a
 EXERFLY.GROUP_KEYS = ['legs', 'back', 'chest', 'shoulders', 'arms', 'core', 'fullbody', 'cardio'];
 EXERFLY.EQUIPMENT_KEYS = ['bodyweight', 'dumbbells', 'barbell', 'bench', 'bar', 'dips', 'machine', 'cable', 'rack', 'kettlebell', 'treadmill'];
 
+/* у каких упражнений есть кадр для карточки каталога: img/ex/<id>-m.webp и <id>-f.webp (рендер с 3D-моделей) */
+EXERFLY.THUMBS = ['squat', 'back-squat', 'deadlift', 'romanian-deadlift', 'lunge'];
+
 EXERFLY.EXERCISES = [
   /* ---------- ноги и ягодицы ---------- */
   { id: 'squat', group: 'legs', level: 1, equipment: ['bodyweight'], sets: '3', reps: '15–20', rest: 60,

@@ -1,0 +1,15 @@
+<!doctype html><html><head><style>html,body{margin:0;background:transparent}model-viewer{width:640px;height:560px;--poster-color:transparent;--progress-bar-color:transparent;--progress-bar-height:0px;background:transparent}</style>
+<script type="module" src="model-viewer.min.js"></script></head><body>
+<model-viewer id="mv" animation-crossfade-duration="0" shadow-intensity="1" shadow-softness="0.8" exposure="1" interaction-prompt="none"></model-viewer>
+<script>
+window.shot = async (src, anim, frac, orbit, target, fov) => {
+  const mv = document.getElementById('mv');
+  if (window.CUR !== src) { window.CUR = src; window.L = 0; mv.addEventListener('load', () => window.L = 1, { once: true }); mv.src = src;
+    for (let i = 0; i < 300 && !window.L; i++) await new Promise(r => setTimeout(r, 100)); }
+  mv.animationName = anim; await new Promise(r => setTimeout(r, 300)); mv.cameraOrbit = orbit; mv.cameraTarget = target; mv.fieldOfView = fov;
+  mv.play(); await new Promise(r => setTimeout(r, 200)); mv.pause();
+  mv.currentTime = mv.duration * frac; mv.jumpCameraToGoal();
+  await new Promise(r => setTimeout(r, 700));
+  return mv.duration;
+};
+</script></body></html>

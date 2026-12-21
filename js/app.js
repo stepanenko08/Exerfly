@@ -424,23 +424,35 @@
       const favEmpty = S.favOnly && !FAV.size;
       res.innerHTML = favEmpty ? `<div class="empty fav-empty">${HEART}<h2>${esc(t.favEmptyTitle)}</h2><p>${esc(t.favEmptyHint)}</p><button type="button" class="pill" data-act="favonly">${esc(t.all)}</button></div>` : `<div class="empty"><h2>${esc(t.nothing)}</h2><p>${esc(t.nothingHint)}</p><button type="button" class="pill" data-act="reset">${esc(t.reset)}</button></div>`;
     } else if (n) {
-      res.innerHTML = `<h2 class="sr-only">${esc(t.found)}: ${list.length}</h2><ul class="grid">${list.map(card).join('')}</ul>`;
+      res.innerHTML = whoBar(list) + `<h2 class="sr-only">${esc(t.found)}: ${list.length}</h2><ul class="grid">${list.map(card).join('')}</ul>`;
     } else {
-      res.innerHTML = D.GROUP_KEYS.map(g => {
+      res.innerHTML = whoBar(list) + D.GROUP_KEYS.map(g => {
         const items = list.filter(e => e.group === g);
         return `<section aria-labelledby="g-${g}"><div class="group-head"><h2 id="g-${g}">${esc(L().groups[g])}</h2><span class="n">${items.length}</span></div><ul class="grid">${items.map(card).join('')}</ul></section>`;
       }).join('');
     }
   }
 
+  /* кадр упражнения в карточке (img/ex/<id>-m|f.webp) — пока только у упражнений из EXERFLY.THUMBS */
+  const hasThumb = ex => !!(D.THUMBS && D.THUMBS.includes(ex.id));
+  function whoBar(list) {
+    if (!list.some(hasThumb)) return '';
+    const t = T();
+    return `<div class="who-bar"><div class="seg who-cat" role="group" aria-label="${esc(t.character)}">${['m', 'f'].map(v =>
+      `<button type="button" data-act="who" data-v="${v}" aria-pressed="${S.who === v}">${esc(v === 'm' ? t.male : t.female)}</button>`).join('')}</div></div>`;
+  }
   function card(ex) {
     const x = exText(ex);
     return `<li><a class="card" href="#${ex.id}">
-      <div class="card-fig">${ex.model ? '<span class="tag3d"><i aria-hidden="true"></i>3D</span>' : ''}${bodyMap(ex.muscles.primary, ex.muscles.secondary, { labels: false })}</div>
+      <div class="card-fig${hasThumb(ex) ? ' has-photo' : ''}">${ex.model ? '<span class="tag3d"><i aria-hidden="true"></i>3D</span>' : ''}${hasThumb(ex)
+        ? `<img class="card-photo" src="img/ex/${ex.id}-${S.who}.webp" alt="" loading="lazy" decoding="async" width="480" height="360">`
+        : bodyMap(ex.muscles.primary, ex.muscles.secondary, { labels: false })}</div>
       <div class="card-body">
         <h3>${esc(x.name)}</h3>
         <p>${esc(x.short)}</p>
-        <div class="chips">${chips(ex.muscles.primary, 'hot')}</div>
+        ${hasThumb(ex)
+          ? `<div class="chips-row"><div class="chips">${chips(ex.muscles.primary, 'hot')}</div><span class="card-mini" aria-hidden="true">${bodyMap(ex.muscles.primary, ex.muscles.secondary, { labels: false })}</span></div>`
+          : `<div class="chips">${chips(ex.muscles.primary, 'hot')}</div>`}
         <div class="card-foot"><span>${esc(ex.equipment.map(k => L().equipment[k]).join(' · '))}</span>${levelHTML(ex.level)}</div>
       </div>
     </a>${favBtn(ex, 'fav-btn')}</li>`;
@@ -467,6 +479,7 @@
     else if (act === 'panel') S.panel = !S.panel;
     else if (act === 'fav') toggleFav(v);
     else if (act === 'favonly') S.favOnly = !S.favOnly;
+    else if (act === 'who') { if (S.who === v) return; S.who = v; store.set('exerfly-character', v); window.dispatchEvent(new Event('exerfly-who')); }
     else if (act === 'clear-q') {
       S.q = ''; const inMini = !!el.closest('.mini-search');
       ['q', 'q2'].forEach(id => { const i = document.getElementById(id); if (i) i.value = ''; });
