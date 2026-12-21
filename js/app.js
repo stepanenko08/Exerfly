@@ -204,7 +204,10 @@
       const n = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]; n && n.focus();
     }
   });
+  /* закрытие по нажатию мимо: pointerdown срабатывает и там, где click не доходит (3D-окно, пустое место на iPhone) */
+  document.addEventListener('pointerdown', e => { if (!langBox.contains(e.target)) setMenu(false); }, true);
   document.addEventListener('click', e => { if (!langBox.contains(e.target)) setMenu(false); });
+  window.addEventListener('blur', () => setMenu(false));
 
   /* ---------- фильтрация ---------- */
   const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ё/g, 'е').replace(/[’']/g, '');
