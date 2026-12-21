@@ -394,9 +394,9 @@
         <button type="button" class="pill fav-pill" data-act="favonly" aria-pressed="${S.favOnly}">${HEART}${esc(t.favorites)} <span class="n">${FAV.size}</span></button>
         ${D.GROUP_KEYS.map(g => `<button type="button" class="pill" data-act="group" data-v="${g}" aria-pressed="${S.group === g}">${esc(L().groups[g])} <span class="n">${D.EXERCISES.filter(e => e.group === g).length}</span></button>`).join('')}`;
     const pc = panelCount();
-    const filterBtn = `<button type="button" class="pill filter-btn" data-act="panel" aria-expanded="${S.panel}" aria-controls="panel">
+    const filterBtn = `<button type="button" class="pill filter-btn" data-act="panel" aria-expanded="${S.panel}" aria-controls="panel" aria-label="${esc(t.filters)}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
-          ${esc(t.filters)}${pc ? ` <span class="dotn">${pc}</span>` : ''}
+          <span class="fl">${esc(t.filters)}</span>${pc ? ` <span class="dotn">${pc}</span>` : ''}
         </button>`;
     const count = `<span class="count" role="status">${esc(t.found)}: ${list.length}</span>`;
     // строка с выбранными мышцами и сбросом — только когда что-то выбрано; иначе счётчик только для скринридера
@@ -426,9 +426,9 @@
       const favEmpty = S.favOnly && !FAV.size;
       res.innerHTML = favEmpty ? `<div class="empty fav-empty">${HEART}<h2>${esc(t.favEmptyTitle)}</h2><p>${esc(t.favEmptyHint)}</p><button type="button" class="pill" data-act="favonly">${esc(t.all)}</button></div>` : `<div class="empty"><h2>${esc(t.nothing)}</h2><p>${esc(t.nothingHint)}</p><button type="button" class="pill" data-act="reset">${esc(t.reset)}</button></div>`;
     } else if (n) {
-      res.innerHTML = whoBar(list) + `<h2 class="sr-only">${esc(t.found)}: ${list.length}</h2><ul class="grid">${list.map(card).join('')}</ul>`;
+      res.innerHTML = `<h2 class="sr-only">${esc(t.found)}: ${list.length}</h2><ul class="grid">${list.map(card).join('')}</ul>`;
     } else {
-      res.innerHTML = whoBar(list) + D.GROUP_KEYS.map(g => {
+      res.innerHTML = D.GROUP_KEYS.map(g => {
         const items = list.filter(e => e.group === g);
         return `<section aria-labelledby="g-${g}"><div class="group-head"><h2 id="g-${g}">${esc(L().groups[g])}</h2><span class="n">${items.length}</span></div><ul class="grid">${items.map(card).join('')}</ul></section>`;
       }).join('');
@@ -438,16 +438,16 @@
 
   /* кадр упражнения в карточке (img/ex/<id>-m|f.webp) — пока только у упражнений из EXERFLY.THUMBS */
   const hasThumb = ex => !!(D.THUMBS && D.THUMBS.includes(ex.id));
-  /* переключатель «Мужчина / Женщина»: компьютер и планшет — в строке фильтров (#tb-who), телефон — над карточками (.who-bar) */
+  /* переключатель «Мужчина / Женщина»: в строке фильтров (#tb-who); на телефоне вместо слов — значки ♂ ♀ */
   function whoSeg(list) {
     if (!list.some(hasThumb)) return '';
     const t = T();
+    const ico = {
+      m: '<circle cx="10" cy="14" r="5.5"/><path d="M14 10l5.5-5.5M14 4.5h5.5V10"/>',
+      f: '<circle cx="12" cy="9" r="5.5"/><path d="M12 14.5V21M8.5 18h7"/>'
+    };
     return `<div class="seg who-cat" role="group" aria-label="${esc(t.character)}">${['m', 'f'].map(v =>
-      `<button type="button" data-act="who" data-v="${v}" aria-pressed="${S.who === v}">${esc(v === 'm' ? t.male : t.female)}</button>`).join('')}</div>`;
-  }
-  function whoBar(list) {
-    const seg = whoSeg(list);
-    return seg ? `<div class="who-bar">${seg}</div>` : '';
+      `<button type="button" data-act="who" data-v="${v}" aria-pressed="${S.who === v}" aria-label="${esc(v === 'm' ? t.male : t.female)}" title="${esc(v === 'm' ? t.male : t.female)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ico[v]}</svg><span>${esc(v === 'm' ? t.male : t.female)}</span></button>`).join('')}</div>`;
   }
   /* живой кадр: петля движения в карточке — играет везде (компьютер, планшет, телефон), пока карточка видна на экране.
      Вариант 1 (D.THUMB_VIDEOS): видео MP4 с запечённым фоном карточки — своё для тёмной и светлой темы, лёгкое, работает в Safari.

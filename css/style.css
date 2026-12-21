@@ -195,7 +195,7 @@ main:focus { outline: none; }
 .tb-filter { grid-area: f; display: flex; }
 .tb-who { grid-area: w; display: flex; align-items: center; }
 .tb-who:empty { display: none; }
-.toolbar.stuck.collapsed .tb-who { display: none; }
+@media (min-width: 768px) { .toolbar.stuck.collapsed .tb-who { display: none; } }
 .tb-scroll { grid-area: t; position: relative; min-width: 0; }
 .tb-row .mini-search { grid-area: s; max-width: none; }
 .tb-row .tabs { --fl: 0px; --fr: 0px; padding-block: 3px;
@@ -214,19 +214,19 @@ main:focus { outline: none; }
 #tb-sentinel { height: 0; }
 /* телефон: строки панели не появляются/исчезают рывком, а плавно раскрываются и сворачиваются */
 @media (max-width: 767px) {
-  .toolbar .tb-row, .toolbar.stuck .tb-row, .toolbar.stuck.collapsed .tb-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "s s" "f t"; row-gap: 0; }
+  .toolbar .tb-row, .toolbar.stuck .tb-row, .toolbar.stuck.collapsed .tb-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "s s s" "f t w"; row-gap: 0; }
   .tb-row .mini-search, .toolbar.stuck .tb-row .mini-search {
     display: block; max-height: 0; opacity: 0; margin-bottom: 0; overflow: hidden; visibility: hidden;
     transition: max-height .3s ease, opacity .22s ease, margin-bottom .3s ease, visibility 0s linear .3s;
   }
   .toolbar.stuck .tb-row .mini-search { max-height: 46px; opacity: 1; margin-bottom: 10px; visibility: visible; transition-delay: 0s; }
   .toolbar.stuck.collapsed .tb-row .mini-search { margin-bottom: 0; }
-  .tb-filter, .tb-scroll { max-height: 64px; opacity: 1; transition: max-height .3s ease, opacity .22s ease; }
-  .toolbar.stuck.collapsed .tb-filter, .toolbar.stuck.collapsed .tb-scroll { max-height: 0; opacity: 0; overflow: hidden; visibility: hidden; }
+  .tb-filter, .tb-scroll, .tb-who { max-height: 64px; opacity: 1; transition: max-height .3s ease, opacity .22s ease; }
+  .toolbar.stuck.collapsed .tb-filter, .toolbar.stuck.collapsed .tb-scroll, .toolbar.stuck.collapsed .tb-who { max-height: 0; opacity: 0; overflow: hidden; visibility: hidden; }
   .toolbar .wrap { transition: padding .3s ease; }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
-  .tb-row .mini-search, .tb-filter, .tb-scroll, .toolbar .wrap { transition: none; }
+  .tb-row .mini-search, .tb-filter, .tb-scroll, .tb-who, .toolbar .wrap { transition: none; }
 }
 /* мини-поиск: появляется, только когда панель прилипла к шапке */
 .mini-search { position: relative; display: none; min-width: 0; }
@@ -677,13 +677,20 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
   .card-mini { width: 50px; }
   .card-mini svg { height: 44px; }
 }
-/* переключатель «Мужчина / Женщина»: от 768 px — в строке фильтров, на телефоне — над карточками */
-.who-bar { display: flex; justify-content: flex-end; margin-bottom: -28px; }
-@media (min-width: 768px) { .who-bar { display: none; } }
-@media (max-width: 767px) { .tb-who { display: none; } }
+/* переключатель «Мужчина / Женщина»: в строке фильтров; на телефоне — значки ♂ ♀ */
 .seg.who-cat { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
 .seg.who-cat button { border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--muted); }
 .seg.who-cat button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+.seg.who-cat svg { display: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* телефон: вся строка в один ряд — «Фильтры» и пол значками, группы мышц листаются между ними */
+@media (max-width: 767px) {
+  .toolbar .tb-row { column-gap: 8px; }
+  .filter-btn .fl { display: none; }
+  .filter-btn { min-width: 42px; height: 42px; padding: 0 12px; justify-content: center; align-self: center; }
+  .seg.who-cat button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; }
+  .seg.who-cat svg { display: block; }
+  .seg.who-cat span { display: none; }
+}
 
 /* ВРЕМЕННО (21.12.2026): кнопка «Подсветить мышцы» скрыта на всех упражнениях. Вернуть — удалить это правило. */
 .glow-btn { display: none !important; }
