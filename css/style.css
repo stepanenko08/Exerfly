@@ -508,6 +508,8 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .fav-btn[aria-pressed="true"] .heart, .fav-big[aria-pressed="true"] .heart, .fav-pill[aria-pressed="true"] .heart { fill: currentColor; }
 .fav-btn:active .heart, .fav-big:active .heart { transform: scale(.82); }
 .fav-pill .heart { width: 16px; height: 16px; }
+.fav-btn.pop .heart, .fav-big.pop .heart { animation: heart-pop .45s ease-out; }
+@keyframes heart-pop { 0% { scale: .8; } 45% { scale: 1.45; } 75% { scale: .94; } 100% { scale: 1; } }
 .fav-empty .heart { width: 44px; height: 44px; color: var(--heat); stroke-width: 1.4; margin-bottom: 4px; }
 .ex-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .fav-big, .share-btn {

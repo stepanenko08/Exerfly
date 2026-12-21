@@ -567,6 +567,8 @@
     const on = FAV.has(ex.id), t = T(), name = exText(ex).name;
     return `<button type="button" class="${cls}" data-act="fav" data-v="${ex.id}" aria-pressed="${on}" aria-label="${esc((on ? t.removeFav : t.addFav) + ': ' + name)}" title="${esc(on ? t.removeFav : t.addFav)}">${HEART}${cls === 'fav-big' ? `<span>${esc(on ? t.inFav : t.addFav)}</span>` : ''}</button>`;
   }
+  /* сердечко слегка «выпрыгивает» вперёд, когда упражнение добавили в избранное */
+  function popHeart(btn) { if (btn && btn.getAttribute('aria-pressed') === 'true') btn.classList.add('pop'); }
   function toggleFav(id) {
     const on = !FAV.has(id);
     on ? FAV.add(id) : FAV.delete(id);
@@ -598,6 +600,7 @@
     // вернуть фокус на ту же кнопку после перерисовки
     const same = app.querySelector(`[data-act="${act}"]${v !== undefined ? `[data-v="${v}"]` : ''}`);
     if (same && act !== 'clear-q') same.focus({ preventScroll: true });
+    if (act === 'fav') popHeart(same);
   }
   app.addEventListener('click', e => {
     if (location.hash.slice(1)) return;
@@ -679,6 +682,7 @@
   app.addEventListener('click', e => {
     const b = e.target.closest('.fav-big'); if (!b || !byId[b.dataset.v]) return;
     toggleFav(b.dataset.v); b.outerHTML = favBtn(byId[b.dataset.v], 'fav-big');
+    popHeart(app.querySelector('.fav-big'));
     const nb = app.querySelector('.fav-big'); if (nb) nb.focus({ preventScroll: true });
   });
 
