@@ -1033,9 +1033,11 @@
   let tbLastY = window.scrollY;
   window.addEventListener('scroll', () => {
     const y = window.scrollY, dy = y - tbLastY;
-    if (Math.abs(dy) < 6) return;
+    /* в самом низу панель всегда видна, иначе под футером остаётся пустое место под неё */
+    const atEnd = y + window.innerHeight >= document.documentElement.scrollHeight - 8;
+    if (!atEnd && Math.abs(dy) < 6) return;
     tbLastY = y;
-    const away = !!app.querySelector('.stage') && dy > 0 && y > 60;
+    const away = !atEnd && !!app.querySelector('.stage') && dy > 0 && y > 60;
     tabbarEl.classList.toggle('away', away);
   }, { passive: true });
   function route(keepScroll) {
