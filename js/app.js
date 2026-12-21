@@ -114,7 +114,23 @@
     const fav = document.getElementById('favicon');
     if (fav) fav.href = `assets/logo/favicon-${theme}.svg`;
   }
-  themeBtn.addEventListener('click', () => applyTheme(currentTheme() === 'dark' ? 'light' : 'dark', true));
+  /* смена темы: новая тема расходится кругом от переключателя (View Transitions; старый браузер — меняется сразу) */
+  let themeAnim = null;
+  themeBtn.addEventListener('click', () => {
+    const next = currentTheme() === 'dark' ? 'light' : 'dark';
+    if (!document.startViewTransition) { applyTheme(next, true); return; }
+    if (themeAnim) themeAnim.skipTransition();
+    const root = document.documentElement, r = themeBtn.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const end = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    root.classList.add('theme-anim');
+    const vt = themeAnim = document.startViewTransition(() => applyTheme(next, true));
+    vt.ready.then(() => root.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
+      { duration: 650, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'both', pseudoElement: '::view-transition-new(root)' }
+    )).catch(() => {});
+    vt.finished.finally(() => { if (themeAnim === vt) { themeAnim = null; root.classList.remove('theme-anim'); } });
+  });
   // пока пользователь сам не выбрал тему, следуем за системой
   applyTheme(currentTheme(), false);
 

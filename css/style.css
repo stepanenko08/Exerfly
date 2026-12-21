@@ -100,6 +100,11 @@ main:focus { outline: none; }
 .theme-toggle svg { position: relative; justify-self: center; width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: stroke .2s; }
 .theme-toggle[aria-checked="false"] .i-sun, .theme-toggle[aria-checked="true"] .i-moon { stroke: var(--ink); }
 .theme-toggle[aria-checked="false"] .pill-bg { transform: translateX(34px); }
+/* смена темы кругом: снимки не растворяются друг в друге, солнце и луна поворачиваются */
+.theme-anim::view-transition-old(root), .theme-anim::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.theme-toggle svg { transition: stroke .2s, rotate .65s cubic-bezier(.34, 1.56, .64, 1); }
+.theme-toggle[aria-checked="false"] .i-sun { rotate: 90deg; }
+.theme-toggle[aria-checked="true"] .i-moon { rotate: -20deg; }
 .theme-toggle:hover { border-color: color-mix(in srgb, var(--ink) 35%, var(--line)); }
 
 .lang-dd { position: relative; }
