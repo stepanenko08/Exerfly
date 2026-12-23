@@ -110,6 +110,8 @@ main:focus { outline: none; }
 .theme-toggle[aria-checked="false"] .pill-bg { transform: translateX(34px); }
 /* смена темы кругом: снимки не растворяются друг в друге */
 .theme-anim::view-transition-old(root), .theme-anim::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* на время смены темы панели непрозрачные: в снимке перехода Safari теряет размытие, и сквозь них видно карточки */
+.theme-anim .site-header, .theme-anim .toolbar, .theme-anim .tabbar { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
 /* на светлую: солнце раскручивается, лучи выстреливают; луна неподвижна */
 .theme-toggle.go-light .i-sun { animation: sun-spin .9s cubic-bezier(.34, 1.4, .64, 1); }
 .theme-toggle.go-light .i-sun circle { transform-origin: 12px 12px; animation: sun-core .9s ease; }
