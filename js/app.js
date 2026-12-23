@@ -34,6 +34,8 @@
     lang: LANGS.includes(store.get('exerfly-lang')) ? store.get('exerfly-lang') : DEFAULT_LANG,
     q: '', group: null, speed: 1, who: store.get('exerfly-character') === 'f' ? 'f' : 'm', glow: false, /* подсветка мышц в 3D временно выключена */ muscles: new Set(), equipment: new Set(), levels: new Set(), only3d: false, panel: false, tbCollapsed: null, favOnly: false
   };
+  /* что показывать в карточках: видео (петли движения) или только фото — настройка этого устройства, переключается в профиле */
+  let cardsPhoto = store.get('exerfly-cards') === 'photo';
   /* избранное: без входа — в браузере (как тема и язык), после входа — в аккаунте (js/account.js, Firebase) */
   const localFav = () => { try { return JSON.parse(store.get('exerfly-fav') || '[]').filter(id => byId[id]); } catch (e) { return []; } };
   const FAV = new Set(localFav());
@@ -568,7 +570,7 @@
     const x = exText(ex);
     return `<li><a class="card" href="#${ex.id}">
       <div class="card-fig${hasThumb(ex) ? ' has-photo' : ''}">${ex.model ? '<span class="tag3d"><i aria-hidden="true"></i>3D</span>' : ''}${hasThumb(ex)
-        ? `<img class="card-photo" src="img/ex/${ex.id}-${S.who}.webp"${D.THUMB_ANIMS && D.THUMB_ANIMS.includes(ex.id) ? ` data-anim="img/ex/${ex.id}-${S.who}.anim.webp"` : ''} alt="" loading="lazy" decoding="async" width="480" height="360">${D.THUMB_VIDEOS && D.THUMB_VIDEOS.includes(ex.id) ? `<video class="card-vid" data-v="${ex.id}" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" disablepictureinpicture></video>` : ''}`
+        ? `<img class="card-photo" src="img/ex/${ex.id}-${S.who}.webp"${!cardsPhoto && D.THUMB_ANIMS && D.THUMB_ANIMS.includes(ex.id) ? ` data-anim="img/ex/${ex.id}-${S.who}.anim.webp"` : ''} alt="" loading="lazy" decoding="async" width="480" height="360">${!cardsPhoto && D.THUMB_VIDEOS && D.THUMB_VIDEOS.includes(ex.id) ? `<video class="card-vid" data-v="${ex.id}" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" disablepictureinpicture></video>` : ''}`
         : bodyMap(ex.muscles.primary, ex.muscles.secondary, { labels: false })}</div>
       <div class="card-body">
         <h3>${esc(x.name)}</h3>
@@ -973,6 +975,10 @@
     if (c === 'auth/missing-password') return a.errFill;
     return a.errOther;
   }
+  const cardsBox = (a, cls) => `<section class="box acc-card ${cls}"><h2>${esc(a.cardsTitle)}</h2>
+      <div class="seg acc-tabs" role="group" aria-label="${esc(a.cardsTitle)}">${[['photo', a.cardsPhoto], ['video', a.cardsVideo]].map(([v, x]) =>
+        `<button type="button" data-acc="cards" data-v="${v}" aria-pressed="${(v === 'photo') === cardsPhoto}">${esc(x)}</button>`).join('')}</div>
+      <p class="acc-soon">${esc(a.cardsHint)}</p></section>`;
   function renderAccount() {
     const t = T(), a = t.acc, u = ACC.user;
     document.title = t.navProfile + ' · Exerfly';
@@ -1026,11 +1032,12 @@
             <button type="button" class="btn" data-acc="fav">${HEART}<span>${esc(a.openFav)}</span></button>
             <p class="acc-soon">${esc(a.soon)}</p>
           </section>
+          ${cardsBox(a, '')}
         </div>`;
     }
     app.innerHTML = `<div class="wrap acc">
       <nav class="crumbs" aria-label="${esc(t.breadcrumbs)}"><a class="back" href="#"><span aria-hidden="true">←</span> ${esc(t.backToAll)}</a></nav>
-      ${body}</div>`;
+      ${body}${u && ACC.api && ACC.ready ? '' : cardsBox(a, 'center acc-prefs')}</div>`;
   }
   /* поля формы сохраняем при перерисовке (смена языка, ошибка) */
   function keepForm(fn) {
@@ -1055,6 +1062,10 @@
     const b = e.target.closest('[data-acc]'); if (!b) return;
     const act = b.dataset.acc, a = T().acc;
     if (act === 'in' || act === 'up' || act === 'reset') { ACC.mode = act; ACC.err = ''; ACC.sent = ''; keepForm(renderAccount); const f = document.getElementById('acc-form'); if (f) f.elements[act === 'up' ? 'name' : 'email'].focus(); }
+    else if (act === 'cards') {
+      cardsPhoto = b.dataset.v === 'photo'; store.set('exerfly-cards', b.dataset.v); keepForm(renderAccount);
+      const on = app.querySelector(`[data-acc="cards"][data-v="${b.dataset.v}"]`); if (on) on.focus({ preventScroll: true });
+    }
     else if (act === 'google') accRun(() => ACC.api.signInGoogle(localFav()));
     else if (act === 'eye') {
       const i = b.previousElementSibling, show = i.type === 'password';

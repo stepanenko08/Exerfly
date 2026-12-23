@@ -615,6 +615,7 @@ html { scrollbar-gutter: stable; }
 .acc-card { max-width: 520px; display: grid; gap: 16px; }
 .acc-head.center { margin-inline: auto; text-align: center; justify-items: center; }
 .acc-card.center { margin-inline: auto; }
+.acc-prefs { margin-top: 16px; }
 .acc-card h2 { margin: 0; }
 .acc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; max-width: 1060px; }
 .acc-grid .acc-card { max-width: none; }
