@@ -34,3 +34,8 @@ python3 build2.py <персонаж ath.glb> <old_model/exercises.glb> <папк
 `sheet_jobs.py j.json squat pullup ...` готовит задание, `sheet.py j.json [ШxВ]` снимает фазы × ракурсы для m.glb и f.glb в out/ (рядом sheet.html, model-viewer.min.js и http.server 8790). Около 1,5 мин на 19 упражнений.
 `angles.py модель_м.glb,модель_ж.glb deadlift,...` — углы в локтях по ходу анимации.
 `clean/hem_strip.py` — ровный край шорт и рукавов (см. sources-3d/README.md).
+
+## Грудь (24.12.2026)
+- `logo_mark.json` — крылья логотипа (из assets/logo/mark-dark.svg) плоскими треугольниками; `wings()` в proc_ex.py рисует их на снарядах (стойка для жима, коврик). Должен лежать рядом с proc_ex.py.
+- `lie_fit()` — человек лежит на скамье по коже (таз, лопатки, затылок); `press_bench()` — скамья со стойками; `wide_mat()` — коврик; параметр позы `live` — сила «дыхания».
+- Отжимания и жим лёжа теперь процедурные (раньше — клипы старой модели).

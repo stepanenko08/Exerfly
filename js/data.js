@@ -81,10 +81,10 @@ EXERFLY.EXERCISES = [
   /* ---------- грудь ---------- */
   { id: 'pushup', group: 'chest', level: 1, equipment: ['bodyweight'], sets: '3', reps: '10–20', rest: 60,
     muscles: { primary: ['chest'], secondary: ['triceps', 'shoulders', 'abs'] },
-    model: { target: '0m 0.25m 0m', orbit: '40deg 75deg 3.8m', max: '6m', variants: [{ anim: 'pushup', label: 'classic' }] } },
+    model: { phone: 2.0, target: '0m 0.2m 0m', orbit: '42deg 72deg 4.2m', max: '7m', variants: [{ anim: 'pushup', label: 'classic' }] } },
   { id: 'bench-press', group: 'chest', level: 2, equipment: ['barbell', 'bench'], sets: '4', reps: '6–10', rest: [120, 180],
     muscles: { primary: ['chest'], secondary: ['triceps', 'shoulders'] },
-    model: { target: '0m 0.6m 0.3m', orbit: '50deg 68deg 6.2m', max: '9m', variants: [{ anim: 'bench_press', label: 'classic' }] } },
+    model: { phone: 1.85, target: '0m 0.65m -0.3m', orbit: '42deg 70deg 5.4m', max: '9m', variants: [{ anim: 'bench_press', label: 'classic' }] } },
   { id: 'incline-dumbbell-press', group: 'chest', level: 2, equipment: ['dumbbells', 'bench'], sets: '3–4', reps: '8–12', rest: 90,
     muscles: { primary: ['chest', 'shoulders'], secondary: ['triceps'] },
     model: { target: '0m 0.64m -0.1m', orbit: '40deg 72deg 4.2m', max: '7m', variants: [{ anim: 'incline_dumbbell_press', label: 'classic' }] } },
@@ -153,10 +153,10 @@ EXERFLY.EXERCISES = [
    e — выдох (усилие), i — вдох (возврат), 's' — ровное дыхание (бег, планка и т.п.).
    Посчитано по движению модели скриптом (tools/anim/breath.py); после пересборки 3D — пересчитать. */
 EXERFLY.BREATH = {
-  pushup: 'e0 i.5',
+  pushup: 'e0 i.439',
   squat: 'i0 e.438 i.821',
   squat_arms_forward: 'i0 e.489',
-  bench_press: 'i0 e.383 i.867',
+  bench_press: 'i0 e.518',
   pullup: 'e0 i.377 e.877',
   back_squat: 'i0 e.551',
   dumbbell_curl: 'e0 i.17 e.341 i.662 e.881',
@@ -171,7 +171,7 @@ EXERFLY.BREATH = {
   lunge: 'i0 e.223 i.472 e.723', lunge_bodyweight: 'i0 e.223 i.472 e.723',
   overhead_press: 'e0 i.391',
   lateral_raise: 'e0 i.396',
-  incline_dumbbell_press: 'e0 i.368',
+  incline_dumbbell_press: 'e0 i.375',
   romanian_deadlift: 'i0 e.56',
   barbell_row: 'e0 i.402',
   barbell_curl: 'e0 i.439',
@@ -185,7 +185,7 @@ EXERFLY.BREATH = {
   triceps_pushdown: 'e0 i.395',
   face_pull: 'e0 i.438',
   lat_pulldown: 'e0 i.421',
-  dips: 'i0 e.523',
+  dips: 'i0 e.518',
   hanging_leg_raise: 'e0 i.455',
   calf_raise: 'e0 i.578',
   leg_press: 'i0 e.53',

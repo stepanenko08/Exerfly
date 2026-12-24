@@ -259,7 +259,7 @@
     if (!me) { me = document.createElement('a'); me.id = 'nav-me'; me.className = 'nav-me'; me.href = '#account'; me.dataset.nav = 'account'; themeBtn.before(me); }
     me.classList.toggle('in', !!ACC.user);
     me.title = ACC.user ? (ACC.user.name || ACC.user.email) : t.navProfile;
-    me.innerHTML = `${ACC.user ? ME_ON : ME}<span class="lbl">${esc(t.navProfile)}</span>`;
+    me.innerHTML = `${meIcon()}<span class="lbl">${esc(t.navProfile)}</span>`;
     /* телефон: те же разделы — нижней панелью с иконками */
     const tb = document.getElementById('tabbar');
     tb.setAttribute('aria-label', t.mainNav);
@@ -268,7 +268,7 @@
         <li><a class="tab" href="#" data-nav="ex">${TAB_EX}<span class="tl">${esc(t.navExercises)}</span></a></li>
         <li><a class="tab" href="#programs" data-nav="programs">${TAB_PROG}<span class="tl">${esc(t.navPrograms)}</span></a></li>
         ${soonTab(TAB_QUIZ, t.tabQuiz || t.navQuiz)}
-        <li><a class="tab${ACC.user ? ' in' : ''}" href="#account" data-nav="account">${ACC.user ? ME_ON : ME}<span class="tl">${esc(t.navProfile)}</span></a></li>
+        <li><a class="tab${ACC.user ? ' in' : ''}" href="#account" data-nav="account">${meIcon()}<span class="tl">${esc(t.navProfile)}</span></a></li>
       </ul>`;
     syncNav();
     document.getElementById('skip').textContent = t.skip;
@@ -1176,7 +1176,7 @@
         <p class="acc-note">${esc(a.guestNote)}</p>`;
     } else {
       const name = u.name || '';
-      body = `<header class="acc-head acc-hello"><span class="ava big"${helloAttr()} aria-hidden="true">${esc(initial())}</span>
+      body = `<header class="acc-head acc-hello"><button type="button" class="ava-btn" data-acc="ava" aria-label="${esc(a.avaTitle)}" title="${esc(a.avaTitle)}">${avaSpan(myAvatar(), 'big', helloAttr())}<i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l1-4.5L16 4.5 19.500 8 8.500 19Z"/></svg></i><b class="ava-veil" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="rotate(45 12 12)"><rect x="8.6" y="1" width="6.8" height="3.6" rx="1.2"/><path d="M8.6 7.200h6.8v10L12 22.800l-3.4-5.6ZM8.6 17.200h6.8"/><path class="f" d="M10.600 20.500h2.8L12 22.800Z"/></g></svg></b></button>
           <div><p class="eyebrow">${esc(a.profile)}</p><h1 tabindex="-1">${esc(name ? fill(a.hello, { name }) : a.helloNoName)}</h1></div></header>
         <div class="acc-grid">
           <section class="box acc-card">
@@ -1246,6 +1246,7 @@
     }
     else if (act === 'out') confirmSignOut();
     else if (act === 'pass') passDialog();
+    else if (act === 'ava') avaDialog();
     else if (act === 'fav') { S.favOnly = true; location.hash = ''; }
     else if (act === 'reload') location.reload();
   });
@@ -1371,8 +1372,98 @@
     d.showModal();
   }
   /* изменения аккаунта (вход, выход, данные с другого устройства) */
+  /* кружок пользователя (js/avatar.js): в меню он заменяет значок «Профиль», только если пользователь что-то выбрал */
+  const AV = window.EXERFLY_AVATAR;
+  const myAvatar = () => AV.clean(ACC.data && ACC.data.avatar);
+  const avaKey = () => JSON.stringify((ACC.data && ACC.data.avatar) || null);
+  const avaSpan = (a, cls, attr) => `<span class="ava ${cls}" style="background:${AV.COLORS[a.c]}"${attr || ''} aria-hidden="true">${AV.inner(a, esc(initial()))}</span>`;
+  const meIcon = () => (ACC.user && ACC.data && ACC.data.avatar ? avaSpan(myAvatar(), 'me-ava') : ACC.user ? ME_ON : ME);
+  function avaDialog() {
+    if (document.querySelector('.ask')) return;
+    const a = T().acc, d = document.createElement('dialog'), st = myAvatar(), SIZE = 256;
+    let crop = null, drag = null;
+    d.className = 'ask ava-dlg';
+    d.setAttribute('aria-labelledby', 'ask-title');
+    d.innerHTML = `<div class="ask-box"><h2 id="ask-title">${esc(a.avaTitle)}</h2>
+      <div class="ava-stage"><span class="ava huge" aria-hidden="true"></span><canvas width="${SIZE}" height="${SIZE}" tabindex="0" aria-label="${esc(a.avaDrag)}" hidden></canvas></div>
+      <label class="ava-zoom" hidden><span>${esc(a.avaZoom)}</span><input type="range" min="1" max="4" step="0.01" value="1"></label>
+      <div class="ava-photo"><button type="button" class="btn" data-up>${esc(a.avaUpload)}</button><button type="button" class="linkbtn" data-rm>${esc(a.avaRemove)}</button><input type="file" accept="image/*" hidden></div>
+      <p class="acc-err" role="alert"></p>
+      <div class="ava-set" role="group" aria-label="${esc(a.avaColor)}">${Object.entries(AV.COLORS).map(([k, v]) => `<button type="button" class="ava-color" data-c="${k}" style="background:${v}" aria-label="${esc(a.avaColors[k])}" title="${esc(a.avaColors[k])}"></button>`).join('')}</div>
+      <div class="ava-set" role="group" aria-label="${esc(a.avaIcon)}">${['', ...Object.keys(AV.ICONS)].map(k => `<button type="button" class="ava-pick" data-i="${k}" aria-label="${esc(k ? a.avaNames[k] : a.avaLetter)}" title="${esc(k ? a.avaNames[k] : a.avaLetter)}">${k ? AV.icon(k) : esc(initial())}</button>`).join('')}</div>
+      <div class="ask-btns"><button type="button" class="btn" data-no>${esc(a.outNo)}</button><button type="button" class="btn ask-yes" data-yes>${esc(a.save)}</button></div></div>`;
+    const $ = q => d.querySelector(q), big = $('.ava.huge'), cv = $('canvas'), zoom = $('.ava-zoom input'), file = $('[type="file"]'), err = $('.acc-err');
+    const show = () => {
+      big.hidden = !!crop; cv.hidden = !crop; $('.ava-zoom').hidden = !crop;
+      big.style.background = AV.COLORS[st.c]; big.innerHTML = AV.inner(st, esc(initial()));
+      $('[data-rm]').hidden = !(crop || st.p);
+      d.querySelectorAll('[data-c]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === st.c)));
+      d.querySelectorAll('[data-i]').forEach(b => b.setAttribute('aria-pressed', String(!crop && !st.p && b.dataset.i === st.i)));
+    };
+    /* кадрирование: фото всегда закрывает весь квадрат, двигаем и приближаем */
+    const draw = () => {
+      const { img } = crop, k = crop.base * crop.z, w = img.naturalWidth * k, h = img.naturalHeight * k;
+      crop.x = Math.min(0, Math.max(SIZE - w, crop.x)); crop.y = Math.min(0, Math.max(SIZE - h, crop.y));
+      const g = cv.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, SIZE, SIZE); g.imageSmoothingQuality = 'high';
+      g.drawImage(img, crop.x, crop.y, w, h);
+    };
+    const setZoom = z => {
+      z = Math.min(4, Math.max(1, z));
+      const f = z / crop.z, m = SIZE / 2;
+      crop.x = m - (m - crop.x) * f; crop.y = m - (m - crop.y) * f; crop.z = z; zoom.value = z; draw();
+    };
+    const open = f => {
+      const url = URL.createObjectURL(f), img = new Image();
+      const bad = () => { URL.revokeObjectURL(url); err.textContent = a.avaBadFile; };
+      img.onload = () => {
+        if (!img.naturalWidth || !img.naturalHeight) return bad();
+        URL.revokeObjectURL(url);
+        const base = SIZE / Math.min(img.naturalWidth, img.naturalHeight);
+        crop = { img, base, z: 1, x: (SIZE - img.naturalWidth * base) / 2, y: (SIZE - img.naturalHeight * base) / 2 };
+        zoom.value = 1; show(); draw();
+      };
+      img.onerror = bad; img.src = url;
+    };
+    file.addEventListener('change', () => { err.textContent = ''; if (file.files[0]) open(file.files[0]); file.value = ''; });
+    zoom.addEventListener('input', () => { if (crop) setZoom(+zoom.value); });
+    cv.addEventListener('wheel', e => { if (!crop) return; e.preventDefault(); setZoom(crop.z * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); }, { passive: false });
+    const move = (dx, dy) => { crop.x += dx; crop.y += dy; draw(); };
+    cv.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', e => { if (!drag || !crop) return; const k = SIZE / cv.clientWidth; move((e.clientX - drag[0]) * k, (e.clientY - drag[1]) * k); drag = [e.clientX, e.clientY]; });
+    cv.addEventListener('pointerup', () => { drag = null; });
+    cv.addEventListener('pointercancel', () => { drag = null; });
+    cv.addEventListener('keydown', e => {
+      const m = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key];
+      if (m && crop) { e.preventDefault(); e.stopPropagation(); move(...m); }
+    });
+    const gone = () => d.close();
+    d.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      err.textContent = '';
+      if (b.hasAttribute('data-up')) file.click();
+      else if (b.hasAttribute('data-rm')) { crop = null; st.p = ''; show(); }
+      else if (b.dataset.c) { st.c = b.dataset.c; st.p = ''; crop = null; show(); }
+      else if (b.dataset.i != null) { st.i = b.dataset.i; st.p = ''; crop = null; show(); }
+      else if (b.hasAttribute('data-no')) d.close();
+      else if (b.hasAttribute('data-yes')) {
+        if (crop) { st.p = cv.toDataURL('image/jpeg', 0.85); if (st.p.length > 120000) st.p = cv.toDataURL('image/jpeg', 0.65); }
+        const next = AV.clean(st);
+        /* ответа сервера не ждём: без сети изменение уйдёт позже */
+        ACC.api.setAvatar(next).catch(() => toast(a.saveErr));
+        ACC.data = { ...ACC.data, avatar: next };
+        d.close(); renderHeader(); if (isAccPage()) renderAccount(); toast(a.saved);
+        const again = app.querySelector('.ava-btn'); if (again) again.focus({ preventScroll: true });
+      }
+    });
+    d.addEventListener('close', () => { window.removeEventListener('hashchange', gone); d.remove(); });
+    window.addEventListener('hashchange', gone);
+    show();
+    document.body.appendChild(d);
+    d.showModal();
+  }
   function onAccount(user, data) {
-    const was = ACC.user, before = [...FAV].sort().join(), first = !ACC.ready, bodyBefore = bodyKey();
+    const was = ACC.user, before = [...FAV].sort().join(), first = !ACC.ready, bodyBefore = bodyKey(), avaBefore = avaKey();
     ACC.ready = true; ACC.user = user; ACC.data = data;
     if (user && data) { FAV.clear(); data.fav.forEach(id => byId[id] && FAV.add(id)); }
     else if (!user) { FAV.clear(); localFav().forEach(id => FAV.add(id)); if (was) ACC.mode = 'in'; }
@@ -1383,7 +1474,9 @@
       renderHeader();
       if (user && !was && isAccPage() && ACC.busy) { toast(T().acc.signedIn); ACC.hello = Date.now(); requestAnimationFrame(helloSparks); }
     }
-    if (isAccPage()) { if (first || userChanged || favChanged || bodyBefore !== bodyKey()) { ACC.err = ''; renderAccount(); } }
+    const avaChanged = avaBefore !== avaKey();
+    if (avaChanged && !userChanged) renderHeader();
+    if (isAccPage()) { if (first || userChanged || favChanged || avaChanged || bodyBefore !== bodyKey()) { ACC.err = ''; renderAccount(); } }
     else if (favChanged) {
       if (onCatalog && document.getElementById('results')) refresh();
       else { const fb = app.querySelector('.fav-big'); if (fb && byId[fb.dataset.v]) fb.outerHTML = favBtn(byId[fb.dataset.v], 'fav-big'); }

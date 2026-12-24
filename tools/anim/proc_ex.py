@@ -240,15 +240,20 @@ INC_BASE = dict(hips=(0, 0.585, 0.0), pelvis=(-(90-INC)*0.84, 0, 0), spine=(-(90
                 footL=(0.25, 0.66), footR=(-0.25, 0.66), toe=14, kneeout=12)
 _c, _ = solve(INC_BASE); _W = rig.world(_c, 0)
 HP = _W('Hips')[:3, 3]; S2 = _W('Spine2')[:3, 3]; U = nz(S2-HP); NB = nz(np.cross(U, [1, 0, 0]))   # NB — от спины к скамье
+_Vb = skin(_W, region('Spine', 'LeftShoulder', 'RightShoulder')); _bd = ((_Vb-HP)@NB)[np.abs(_Vb[:, 0]) < 0.125].max()
+for _n in np.arange(24, -30, -1.0):                                # затылок лежит на спинке
+    INC_BASE.update(neck=float(_n)*0.6, head=float(_n)*0.4); _h = skin(body_W(INC_BASE), region('Head'))
+    if ((_h-HP)@NB).max() > _bd-0.004: break
+print('  incline: neck %.0f' % _n)
 print('  incline: trunk angle from floor %.1f' % np.degrees(np.arcsin(U[1])))
 def incline_fn(P):
     s = P['s']; P.update(INC_BASE)
     for k, sd, sg in (('L', 'Left', 1), ('R', 'Right', -1)):
         S = shoulder(P, sd)
-        de = nz(np.array([sg*0.7, -0.6, 0.3]))                  # плечо: в сторону-вниз, локоть чуть к ногам
+        de = nz(np.array([sg*0.76, 0, 0])-U*0.52+NB*0.16)          # плечо: ~55° от корпуса, локоть чуть ниже спины
         E = S+de*LIMB[(sd, 'arm')]['la']
         bottom = E+np.array([0, LIMB[(sd, 'arm')]['lb']+0.07, 0])  # предплечье вертикально, гантель над локтем
-        top = S+np.array([-sg*0.035, REACH*0.965, 0.0])          # руки перпендикулярно полу, гантели не касаются
+        top = S+np.array([0, np.sqrt((REACH*0.992)**2-(0.165-abs(S[0]))**2), 0.0]); top[0] = sg*0.165     # руки перпендикулярно полу, гантели не касаются
         g = bottom+(top-bottom)*s+np.array([sg*0.03, 0, 0])*np.sin(np.pi*s)
         P['grip'+k] = g
         P['elbow'+k] = nz(lerp(tuple(de), (sg*1.0, -0.1, 0.1), s))
@@ -257,11 +262,12 @@ def incline_fn(P):
     return P
 
 def incline_bench():
+    V_ = skin(_W, R_LEGS | region('Hips')); V_ = V_[(np.abs(V_[:, 0]) < 0.135) & (V_[:, 2] > HP[2]-0.02) & (V_[:, 2] < HP[2]+0.24)]; INC_SEAT_Y = V_[:, 1].min()+0.006; print('  incline: seat y %.3f' % INC_SEAT_Y)
     seat, pad, fr, rub, acc = Geo(), Geo(), Geo(), Geo(), Geo()
     # спинка: поверхность — по спине персонажа
-    BACK_D = 0.118; L = 0.80; T = 0.065
+    V_ = skin(_W, region('Hips', 'Spine', 'LeftShoulder', 'RightShoulder', 'UpLeg')); V_ = V_[np.abs(V_[:, 0]) < 0.125]; t_ = (V_-HP)@U; BACK_D = ((V_-HP)@NB)[(t_ > 0.04) & (t_ < 0.62)].max()-0.006; L = 0.84; T = 0.065
     Rb = np.stack([np.array([1., 0, 0]), -NB, U], 1)          # x — ширина, y — наружу (к спине), z — вдоль спины
-    pad_c = HP+U*(L/2-0.12)+NB*(BACK_D+T/2)
+    pad_c = HP+U*(L/2-0.005)+NB*(BACK_D+T/2)                  # снизу просвет для таза
     rbox(pad, pad_c, (0.27, T, L), 0.028, Rb)
     # сиденье
     sz = HP[2]+0.10
@@ -306,7 +312,7 @@ def incline_bench():
     return add_node('InclineBench', add_mesh([(M_PAD, pad), (M_PAD, seat), (M_STEEL, fr), (M_RUBBER, rub), (M_ACCENT, acc)]))
 IBENCH = incline_bench()
 animate('incline_dumbbell_press', [(0, dict(s=0)), (0.35, dict(s=0)), (1.15, dict(s=1)), (1.4, dict(s=1)), (2.8, dict(s=0))],
-        props_fn=lambda c, N: [(IBENCH, 'show', None)]+dumbbell_track(c, N), grip=True, fn=incline_fn)
+        props_fn=lambda c, N: [(IBENCH, 'show', None)]+dumbbell_track(c, N, MDB), grip=True, fn=incline_fn)
 
 # ================= партия 2: румынская тяга, тяга штанги в наклоне, подъёмы на бицепс, молотки, скручивания =================
 def hang_grip(P, half, side):
@@ -568,23 +574,136 @@ def ez_track(clip, N):
     return [(EZB, 'show', None), (EZB, 'translation', t), (EZB, 'rotation', fix_sign(r))]
 
 # ---------------- лёжа на скамье: база ----------------
-SUP = dict(hips=(0, FB_TOP+0.093, 0), pelvis=(-90, 0, 0), spine=(0, 0, 0), neck=4, head=0,
-           footL=(0.27, 0.56), footR=(-0.27, 0.56), toe=14, kneeout=10)
+R_HIPS = region('Hips', 'UpLeg'); R_BACK = region('Spine1', 'Spine2', 'LeftShoulder', 'RightShoulder'); R_HEAD = region('Head')
+def lie_fit(P, top, half=0.13, sink=0.005):
+    """Таз, лопатки и затылок лежат на подушке высотой top (по коже): подбираем высоту таза, наклон корпуса и шеи."""
+    P = dict(P); low = lambda W, sel: skin(W, sel)
+    for _ in range(10):
+        W = body_W(P); q = [skin(W, r) for r in (R_HIPS, R_BACK)]; q = [v[(np.abs(v[:, 0]) < half) & (v[:, 2] < 0.12)] for v in q]; i = [v[:, 1].argmin() for v in q]; y = [v[j, 1] for v, j in zip(q, i)]; z = [v[j, 2] for v, j in zip(q, i)]
+        P['pelvis'] = (P['pelvis'][0]-0.7*np.degrees((y[1]-y[0])/max(0.2, abs(z[1]-z[0]))), 0, 0); P['hips'] = (0, P['hips'][1]+top-sink-(y[0]+y[1])/2, 0)
+    for nk in np.arange(-8, 40, 1.0):
+        P['neck'] = float(nk)
+        if skin(body_W(P), R_HEAD)[:, 1].min() >= top-0.001: break
+    W = body_W(P); print('  lying: hips y %.3f pitch %.1f neck %.0f, lowest hips/back/head above pad %s mm' % (P['hips'][1], P['pelvis'][0], P['neck'], [round(float(skin(W, r)[:, 1].min()-top)*1000) for r in (R_HIPS, R_BACK, R_HEAD)])); return P
+SUP = lie_fit(dict(live=0.3, hips=(0, FB_TOP+0.12, 0), pelvis=(-90, 0, 0), spine=(-3, 0, 0), neck=4, head=0,
+           footL=(0.27, 0.56), footR=(-0.27, 0.56), toe=14, kneeout=10), FB_TOP)
 FB_SUP = flat_bench('FlatBench', z=-0.33)
 
 # ---------------- разведение гантелей лёжа ----------------
 def fly_fn(P):
-    s = P['s']; P.update(SUP); P['spine'] = (-3*s, 0, 0)          # внизу грудь чуть раскрыта
+    s = P['s']; P.update(SUP)
     for k, sd, sg in (('L', 'Left', 1), ('R', 'Right', -1)):
         S = shoulder(P, sd)
         a = np.radians(-9+82*s)                                   # от «над грудью» до уровня плеч
-        r = REACH*(0.95-0.07*s)                                    # локти мягко согнуты, внизу — сильнее
+        r = REACH*(0.96-0.07*s)                                    # локти мягко согнуты, внизу — сильнее
         P['grip'+k] = S+r*np.array([sg*np.sin(a), np.cos(a), 0.0])+np.array([0, 0.0, 0.05])
         P['elbow'+k] = nz(lerp((sg*1.0, 0.1, 0.1), (sg*0.15, -1.0, 0.15), s))
         P['palm'+k] = nz(np.array([-sg*np.cos(a), np.sin(a), 0.0])); P['axis'+k] = np.array([0, 0, 1.0])
     return P
 animate('dumbbell_fly', [(0, dict(s=0)), (0.35, dict(s=0)), (1.5, dict(s=1)), (1.7, dict(s=1)), (2.8, dict(s=0))],
         props_fn=lambda c, N: [(FB_SUP, 'show', None)]+dumbbell_track(c, N), grip=True, fn=fly_fn)
+
+# ---------------- жим штанги лёжа ----------------
+MARK = __import__('json').load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logo_mark.json')))
+def wings(g, c, w, ex, ey):
+    """Логотип сайта (три крыла) шириной w, плоско в точке c; ex, ey — «вправо» и «вверх» для зрителя."""
+    ex, ey = nz(ex), nz(ey); n = np.cross(ex, ey)
+    for m_ in MARK:
+        p = np.array(m_['p'])*w; P3 = np.asarray(c, float)+np.outer(p[:, 0], ex)+np.outer(p[:, 1], ey); I = []
+        for t in m_['t']: I += t if np.dot(np.cross(P3[t[1]]-P3[t[0]], P3[t[2]]-P3[t[0]]), n) > 0 else [t[0], t[2], t[1]]
+        g._add(P3, [n]*len(P3), I)
+BP = lie_fit(dict(hips=(0, FB_TOP+0.12, 0), pelvis=(-90, 0, 0), spine=(-15, 0, 0), neck=4, head=0, retract=6, live=0.3,
+                  footL=(0.31, 0.50), footR=(-0.31, 0.50), toe=16, kneeout=12), FB_TOP)
+def _bp_setup():
+    """Нижняя точка: гриф касается груди, предплечья вертикальны, локти ~60° к корпусу; верхняя — гриф над плечами на прямых руках."""
+    W = body_W(BP); V = skin(W, R_TRUNK); S = (W('LeftArm')[:3, 3]+W('RightArm')[:3, 3]*[-1, 1, 1])/2; la = LIMB[('Left', 'arm')]['la']; lf = REACH-la; fl = np.radians(62); z = S[2]+0.12
+    for _ in range(12):
+        y = 0.75+touch(V, [0, 0.75, z], (0, 1, 0), 0.20)+0.002; dy = np.clip(S[1]-(y-lf), -0.02, 0.16); h = np.sqrt(la*la-dy*dy); half = S[0]+h*np.sin(fl); z = 0.5*z+0.5*(S[2]+h*np.cos(fl))
+    half = min(half, 0.42); top = np.array([0, S[1]+np.sqrt((REACH*0.985)**2-(half-S[0])**2), S[2]+0.02])
+    print('  bench press: grip half %.3f, bar low y %.3f z %.3f, top y %.3f z %.3f, elbow drop %.3f' % (half, y, z, top[1], top[2], dy)); return half, np.array([0, y, z]), top, np.array([h*np.sin(fl), -dy, h*np.cos(fl)])
+BP_H, BP_LOW, BP_TOP, BP_E = _bp_setup()
+def press_bench():
+    """Скамья со стойками: профильная сталь, ложементы с резиной, оранжевые акценты и крылья логотипа на поперечине."""
+    pad, fr, rub, acc, hol = Geo(), Geo(), Geo(), Geo(), Geo(); L = 1.22; zc = -0.33; RX = 0.545; RZ = -0.80; HY = BP_TOP[1]-0.055; TOPY = HY+0.17
+    rbox(pad, [0, FB_TOP-0.035, zc], (0.29, 0.07, L), 0.028)
+    rbox(fr, [0, FB_TOP-0.08, zc], (0.25, 0.02, L-0.06), 0.004)
+    by = 0.30; zf = zc+L/2-0.16
+    rtube(fr, [0, by, RZ+0.02], [0, by, zf+0.05], 0.07, 0.08)                                 # продольная балка до задней поперечины
+    for z in (zc-0.28, zc+0.28): rtube(fr, [0, by+0.03, z], [0, FB_TOP-0.09, z], 0.05, 0.05, up=(0, 0, 1))
+    rtube(fr, [0, 0.07, zf], [0, by, zf], 0.06, 0.06, up=(0, 0, 1)); tube(fr, [-0.23, 0.045, zf], [0.23, 0.045, zf], 0.035)
+    for sg in (-1, 1):
+        rbox(rub, [sg*0.21, 0.012, zf], (0.06, 0.024, 0.075), 0.01); tube(rub, [sg*0.234, 0.045, zf], [sg*0.25, 0.045, zf], 0.037)
+        rbox(acc, [sg*0.0362, by, zc+0.02], (0.004, 0.012, L-0.34), 0.002)
+        x = sg*RX
+        rtube(fr, [x, 0.05, RZ], [x, TOPY, RZ], 0.06, 0.06, up=(0, 0, 1))                    # стойка
+        rbox(rub, [x, TOPY+0.004, RZ], (0.066, 0.016, 0.066), 0.006, n=3)
+        rtube(fr, [x, 0.045, RZ-0.30], [x, 0.045, RZ+0.34], 0.07, 0.06)                     # опора
+        for z in (RZ-0.30, RZ+0.34): rbox(rub, [x, 0.030, z], (0.084, 0.060, 0.05), 0.012, n=3)
+        rtube(fr, [x, 0.07, RZ-0.25], [x, 0.46, RZ-0.02], 0.045, 0.045, up=(1, 0, 0))        # укосина
+        rbox(acc, [x+sg*0.0315, 0.80, RZ], (0.004, 0.34, 0.030), 0.002, n=2)
+        for i in range(9): hol.cyl([x, 0.52+i*0.075, RZ+0.0302], [0, 0, 1], 0.009, 0.0012, seg=14)     # отверстия регулировки
+        # ложемент: пластина на стойке, полка с резиной и бортик
+        rbox(fr, [x, HY-0.035, RZ+0.036], (0.074, 0.15, 0.014), 0.005, n=3)
+        rbox(fr, [x, HY-BAR_R-0.024, RZ+0.085], (0.060, 0.022, 0.110), 0.005, n=3)
+        rbox(rub, [x, HY-BAR_R-0.008, RZ+0.080], (0.056, 0.012, 0.075), 0.004, n=3)
+        rbox(fr, [x, HY-0.002, RZ+0.134], (0.060, 0.068, 0.014), 0.005, n=3)
+        rbox(acc, [x, HY+0.036, RZ+0.134], (0.060, 0.010, 0.0145), 0.004, n=3)
+        tube(acc, [x+sg*0.036, HY-0.080, RZ], [x+sg*0.058, HY-0.080, RZ], 0.014)              # фиксатор ложемента
+    rtube(fr, [-RX, by, RZ], [RX, by, RZ], 0.06, 0.08, up=(0, 1, 0))                          # нижняя поперечина
+    PY = HY-0.16; rbox(fr, [0, PY, RZ], (2*RX-0.05, 0.13, 0.024), 0.006, n=3)                 # верхняя пластина с логотипом
+    for sd_ in (1, -1):
+        rbox(acc, [0, PY-0.052, RZ+sd_*0.0122], (2*RX-0.12, 0.005, 0.002), 0.001, n=2)
+        wings(acc, [0, PY+0.008, RZ+sd_*0.0130], 0.115, (sd_, 0, 0), (0, 1, 0))
+    return add_node('PressBench', add_mesh([(M_PAD, pad), (M_STEEL, fr), (M_RUBBER, rub), (M_ACCENT, acc), (M_DARK, hol)]))
+PBENCH = press_bench()
+def bench_fn(P):
+    s = P['s']; P.update(BP); b = BP_TOP+(BP_LOW-BP_TOP)*s; b = b+np.array([0, 0, 0.012*np.sin(np.pi*s)])
+    for k, sg in (('L', 1), ('R', -1)):
+        P['grip'+k] = b+np.array([sg*BP_H, 0, 0]); P['axis'+k] = np.array([1.0, 0, 0]); P['palm'+k] = np.array([0, 0, 1.0]); P['wrist'+k] = -8
+        P['elbow'+k] = nz(BP_E*[sg, 1, 1]+np.array([sg*0.12, 0, 0]))
+    return P
+animate('bench_press', [(0, dict(s=0)), (0.35, dict(s=0)), (1.75, dict(s=1)), (1.95, dict(s=1)), (3.15, dict(s=0))],
+        props_fn=lambda c, N: [(PBENCH, 'show', None)]+bar_track(c, N), grip=True, fn=bench_fn)
+
+# ---------------- отжимания ----------------
+MW_T = 0.012; MW_Z = 0.02
+def wide_mat():
+    """Коврик для отжиманий: шире обычного, оранжевая линия по краю и крылья у рук."""
+    g_, ln = Geo(), Geo(); W_, L_ = 0.76, 1.90; rbox(g_, [0, MW_T/2, MW_Z], (W_, MW_T, L_), 0.006, n=4); y = MW_T+0.0004
+    for sg in (-1, 1):
+        rbox(ln, [sg*(W_/2-0.035), y, MW_Z], (0.007, 0.0012, L_-0.07), 0.0005, n=2); rbox(ln, [0, y, MW_Z+sg*(L_/2-0.035)], (W_-0.063, 0.0012, 0.007), 0.0005, n=2)
+    wings(ln, [0, MW_T+0.0009, MW_Z+L_/2-0.115], 0.13, (1, 0, 0), (0, 0, -1))
+    return add_node('MatWide', add_mesh([(mid['MatRub'], g_), (M_ACCENT, ln)]))
+mid['MatRub'] = mat('Mat wide', (0.035, 0.036, 0.04), 0.0, 0.85)
+MATW = wide_mat()
+PU_HX = 0.245; PU_BZ = -0.80                                        # кисти чуть шире плеч; подушечки стоп
+def pu_body(phi):
+    """Прямой корпус от пяток до плеч под углом phi к полу (голова вперёд, +Z)."""
+    P = dict(pelvis=(90-phi, 0, 0), spine=(0, 0, 0), neck=-9, head=-4, hips=(0, 0, 0), toe=0, kneeL=(0, -1, 0.15), kneeR=(0, -1, 0.15))
+    for k, sg in (('L', 1), ('R', -1)): P['foot'+k] = (sg*0.10, PU_BZ, PU_HEEL-phi, MW_T)
+    W = body_W(P); hj = (W('LeftUpLeg')[:3, 3]+W('RightUpLeg')[:3, 3])/2; Df = Rx(PU_HEEL-phi); an = np.array([0, BALL_Y+MW_T, PU_BZ])-(Df@((RP['LeftToeBase']-RP['LeftFoot'])*[0, 1, 1])); a = np.radians(phi+PU_LEG); LL = LIMB[('Left', 'leg')]['la']+LIMB[('Left', 'leg')]['lb']
+    P['hips'] = an+LL*0.996*np.array([0, np.sin(a), np.cos(a)])-hj; return P
+PU_HEEL = 76; PU_LEG = 0.0
+def _pu_solve(f, lo, hi):
+    for _ in range(26):
+        m = (lo+hi)/2
+        if f(m) > 0: hi = m
+        else: lo = m
+    return (lo+hi)/2
+_sh = lambda P: (shoulder(P, 'Left')+shoulder(P, 'Right'))/2
+PU_WY = MW_T+0.055
+PU_TOP = _pu_solve(lambda p: _sh(pu_body(p))[1]-PU_WY-np.sqrt((ARM_LEN*0.985)**2-(PU_HX-abs(shoulder(pu_body(p), 'Left')[0]))**2), 5, 35)
+PU_LOW = _pu_solve(lambda p: skin(body_W(pu_body(p)), R_TRUNK)[:, 1].min()-MW_T-0.045, 0, 20)
+PU_WZ = _sh(pu_body(PU_TOP))[2]-0.03
+print('  pushup: body angle top %.1f low %.1f, wrist z %.3f' % (PU_TOP, PU_LOW, PU_WZ)); WARN.clear()
+def pushup_fn(P):
+    s = P['s']; P.update(pu_body(PU_LOW+(PU_TOP-PU_LOW)*s))
+    for k, sg in (('L', 1), ('R', -1)): P['hand'+k] = np.array([sg*PU_HX, PU_WY, PU_WZ]); P['elbow'+k] = nz(np.array([sg*0.80, 0.25, -0.75])); P['palm'+k] = np.array([0, 0, -1.0])
+    return P
+def pu_palms(clip, N):
+    for sd, sg in (('Left', 1), ('Right', -1)): palm_on_top(clip, N, sd, MW_T, x=sg*PU_HX, d=(sg*0.10, 0, 1.0), sink=0.002)
+animate('pushup', [(0, dict(s=0)), (0.12, dict(s=0)), (1.12, dict(s=1)), (1.24, dict(s=1)), (2.5, dict(s=0))],
+        props_fn=lambda c, N: [(MATW, 'show', None)], hand=FLAT, fn=pushup_fn, clear=pu_palms)
 
 # ---------------- французский жим лёжа ----------------
 SK_TILT = 14; SK_BEND = 94
@@ -896,14 +1015,14 @@ def dip_station():
     fr, acc, rub, gr = Geo(), Geo(), Geo(), Geo()
     for sg in (-1, 1):
         x = sg*DIP_X
-        tube(fr, [x, DIP_Y, DIP_Z-0.32], [x, DIP_Y, DIP_Z+0.30], 0.02)                    # перекладина
-        gr.cyl([x, DIP_Y, DIP_Z+0.0], [0, 0, 1], 0.024, 0.30, seg=24)                     # прорезиненный хват
+        tube(fr, [x, DIP_Y, DIP_Z-0.32], [x, DIP_Y, DIP_Z+0.30], 0.017)                   # перекладина
+        gr.cyl([x, DIP_Y, DIP_Z+0.0], [0, 0, 1], 0.019, 0.30, seg=24)                     # прорезиненный хват
         for z in (DIP_Z-0.30, DIP_Z+0.28):
             rtube(fr, [x+sg*0.02, 0.05, z], [x+sg*0.02, DIP_Y-0.02, z], 0.055, 0.055, up=(0, 0, 1))
         rtube(fr, [x+sg*0.02, 0.04, DIP_Z-0.55], [x+sg*0.02, 0.04, DIP_Z+0.50], 0.07, 0.06)  # опора
         for z in (DIP_Z-0.55, DIP_Z+0.50): rbox(rub, [x+sg*0.02, 0.012, z], (0.08, 0.024, 0.06), 0.01, n=2)
         rbox(acc, [x+sg*0.05, 0.75, DIP_Z+0.28], (0.004, 0.25, 0.04), 0.002, n=2)
-    rtube(fr, [-DIP_X-0.02, 0.35, DIP_Z-0.30], [DIP_X+0.02, 0.35, DIP_Z-0.30], 0.05, 0.05, up=(0, 1, 0))
+    rtube(fr, [-DIP_X-0.02, 0.22, DIP_Z-0.30], [DIP_X+0.02, 0.22, DIP_Z-0.30], 0.05, 0.05, up=(0, 1, 0))
     rtube(fr, [-DIP_X-0.02, 0.04, DIP_Z-0.30], [DIP_X+0.02, 0.04, DIP_Z-0.30], 0.05, 0.05, up=(0, 1, 0))
     return add_node('DipStation', add_mesh([(M_STEEL, fr), (M_ACCENT, acc), (M_RUBBER, rub), (M_RUBBER, gr)]))
 DIPS = dip_station()
@@ -918,21 +1037,30 @@ def legs_tucked(P, bend=1.0):
         P['foot'+k] = foot_on_bench(ank, 55, sd, 4)
         P['knee'+k] = np.array([0, 0.0, 1.0])
     return P
-RT_DIP = 12                                                      # плечи раскрыты, лопатки сведены
+DIP_F = 1.0; RT_DIP = 12                                                      # плечи раскрыты, лопатки сведены
 def dip_fn(P):
     s = P['s']                                                    # 0 — руки прямые, 1 — внизу
     P.update(pelvis=(8+24*s, 0, 0), spine=(4+8*s, 0, 0), neck=-10-16*s, head=-4, clav=(-3, -3), retract=RT_DIP*s, toe=4,
              footL=(0.1, 0), footR=(-0.1, 0), hips=(0, 0, 0))
     rel = mid_shoulder_rel(P)
     hand_y = DIP_Y+0.01
-    top = np.array([0, hand_y+np.sqrt((REACH*0.975)**2-(DIP_X-0.19)**2), DIP_Z+0.0])
+    top = np.array([0, hand_y+np.sqrt((REACH*0.985)**2-(DIP_X-0.19)**2), DIP_Z+0.0])
     bot = np.array([0, hand_y+LIMB[('Left', 'arm')]['lb']*0.95+LIMB[('Left', 'arm')]['la']*0.22, DIP_Z+0.09])   # плечо ≈ параллельно полу, локоть ~90°
-    P['hips'] = top+(bot-top)*s-rel
+    P['hips'] = top+(bot-top)*DIP_F*s-rel
     P = legs_tucked(P)
     for k, sg in (('L', 1), ('R', -1)):
         P['grip'+k] = np.array([sg*DIP_X, hand_y, DIP_Z+0.0])
         P['elbow'+k] = np.array([sg*0.5, -0.1, -1.0]); P['axis'+k] = np.array([0, 0, 1.0]); P['palm'+k] = np.array([-sg*1.0, -0.5, 0])
     return P
+def _dip_elbow(f):
+    global DIP_F
+    DIP_F = f; c, _ = solve_grip(dip_fn(dict(s=1.0))); W = rig.world(c, 0); u, v = (W('Left'+q)[:3, 3]-W('LeftForeArm')[:3, 3] for q in ('Arm', 'Hand')); return np.degrees(np.arccos(nz(u)@nz(v)))
+_lo, _hi = 0.5, 1.0
+for _ in range(14):
+    DIP_F = (_lo+_hi)/2
+    if _dip_elbow(DIP_F) > 88: _lo = DIP_F
+    else: _hi = DIP_F
+print('  dips: depth %.2f, elbow %.0f' % (DIP_F, _dip_elbow(DIP_F))); WARN.clear()
 animate('dips', [(0, dict(s=0)), (0.35, dict(s=0)), (1.4, dict(s=1)), (1.6, dict(s=1)), (2.5, dict(s=0))],
         props_fn=lambda c, N: [(DIPS, 'show', None)], grip=True, fn=dip_fn)
 

@@ -103,7 +103,7 @@ def copy_node(name):
                                indices=add_acc(oacc(p.indices).astype('<u4'), 'SCALAR', False, 5125, 34963), material=copy_mat(p.material), mode=4))
     dst.meshes.append(Mesh(name=name, primitives=prims))
     return add_node(name, len(dst.meshes)-1, on.translation or (0, 0, 0))
-BENCH = copy_node('Bench'); BAR = copy_node('Barbell'); PULL = copy_node('PullupBar')
+BAR = copy_node('Barbell'); PULL = copy_node('PullupBar')
 PULL_Y0 = min(dst.accessors[p.attributes.POSITION].min[1] for p in dst.meshes[dst.nodes[PULL].mesh].primitives)   # низ рамы
 
 # гантель: ось X, центр = хват
@@ -419,14 +419,12 @@ FIST, RELAX, FLAT = 'fist', 'relax', 'flat'
 import os
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'contact.py')).read())
 PROC_ONLY = bool(os.environ.get('PROC_ONLY'))
-for name, hand in ([] if PROC_ONLY else (('pushup', FLAT), ('squat', RELAX), ('squat_arms_forward', RELAX))):
+for name, hand in ([] if PROC_ONLY else (('squat', RELAX), ('squat_arms_forward', RELAX))):
     clip, N = old_clip(name); curl(clip, N, hand); level(clip, N)
     if name.startswith('squat'): plant_feet(clip, N)                                 # стопы на полу (contact.py)
     if name == 'squat': clear_hands(clip, N)                                          # кисть не входит в бедро
     write(name, clip, N, [])
 if not PROC_ONLY:
-    clip, N = old_clip('bench_press'); curl(clip, N, FIST); level(clip, N); align_hands(clip, N); G = grips(clip, N)
-    write('bench_press', clip, N, [(BENCH, 'show', None)] + barbell_props(G))
     clip, N = old_clip('pullup'); curl(clip, N, FIST); level(clip, N); align_hands(clip, N, [1, 0, 0]); pullup_body(clip, N); pin_pullup(clip, N); G = grips(clip, N)
     gm = np.mean([(g['gl']+g['gr'])/2 for g in G], 0)
     pb_pos = oacc(old.meshes[[n for n in old.nodes if n.name == 'PullupBar'][0].mesh].primitives[0].attributes.POSITION)

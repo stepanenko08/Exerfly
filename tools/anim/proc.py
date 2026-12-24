@@ -178,10 +178,10 @@ def animate(name, keys, props_fn=None, hand=None, grip=False, fn=None, live=True
         P['t'] = t                                          # время кадра — для мелких «живых» движений
         if fn: P = fn(P)
         if live:                                            # лёгкое дыхание и движения головы
-            br = np.sin(wb*t); sp = P.get('spine', (0, 0, 0))
-            P['spine'] = (sp[0]+0.8*br, sp[1]+0.6*np.sin(wb*t*0.5+0.7)*(round(T/3.2) % 2 == 0), sp[2])
-            P['neck'] = P.get('neck', 0)+0.9*np.sin(wb*t+0.6)
-            P['head'] = P.get('head', 0)+0.7*np.sin(2*wb*t+1.3)
+            lv = P.pop('live', 1.0); br = np.sin(wb*t)*lv; sp = P.get('spine', (0, 0, 0))              # live — сила «дыхания» (лёжа — слабее)
+            P['spine'] = (sp[0]+0.8*br, sp[1]+0.6*lv*np.sin(wb*t*0.5+0.7)*(round(T/3.2) % 2 == 0), sp[2])
+            P['neck'] = P.get('neck', 0)+0.9*lv*np.sin(wb*t+0.6)
+            P['head'] = P.get('head', 0)+0.7*lv*np.sin(2*wb*t+1.3)
             cl = P.get('clav', (0, 0)); P['clav'] = (cl[0]+0.9*(br+1)/2, cl[1]+0.9*(br+1)/2)
         c, _ = (solve_grip if grip else solve)(P); frames.append(c)
     clip = {}

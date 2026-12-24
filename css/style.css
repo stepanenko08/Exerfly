@@ -600,6 +600,51 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 }
 .ava { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--heat); color: #fff; font: 800 11px/1 var(--f-body); flex: none; }
 .ava.big { width: 56px; height: 56px; font-size: 24px; }
+.ava[hidden] { display: none; }
+.ava { overflow: hidden; }
+.ava img { width: 100%; height: 100%; object-fit: cover; }
+.ava-ico { width: 64%; height: 64%; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ava-ico .f { fill: currentColor; }
+.ava.huge { width: 128px; height: 128px; font-size: 52px; }
+.nav-me .me-ava { width: 24px; height: 24px; }
+.tab .me-ava { width: 27px; height: 27px; margin: 1px 0; font-size: 13px; }
+.tab[aria-current="page"] .me-ava { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--heat); }
+.ava-btn { position: relative; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; display: grid; }
+.ava-veil { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .58); color: #fff; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.ava-veil svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.ava-veil svg .f { fill: currentColor; }
+.ava-btn:focus-visible .ava-veil { opacity: 1; }
+.ava-btn:focus-visible i { opacity: 0; }
+.ava-btn:focus-visible .ava { color: transparent !important; }
+.ava-btn .ava { transition: color .2s; }
+@media (hover: hover) and (pointer: fine) {
+  .ava-btn:hover .ava-veil { opacity: 1; }
+  .ava-btn:hover i { opacity: 0; }
+  .ava-btn:hover .ava { color: transparent !important; }
+}
+.ava-btn i { transition: opacity .2s; }
+.ava-btn i { position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.ava-btn i svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.ava-dlg { max-height: calc(100dvh - 24px); overflow-y: auto; }
+.ava-dlg { width: min(360px, calc(100vw - 20px)); max-width: calc(100vw - 20px); }
+.ava-dlg .ask-box { gap: 14px; padding: 20px 18px; }
+.ava-stage { display: grid; place-items: center; min-height: 128px; }
+.ava-stage canvas { width: 220px; height: 220px; border-radius: 50%; cursor: grab; touch-action: none; }
+.ava-stage canvas:active { cursor: grabbing; }
+.ava-stage canvas[hidden], .ava-zoom[hidden] { display: none; }
+.ava-zoom { display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.ava-zoom input { flex: 1; min-width: 0; accent-color: var(--heat); }
+.ava-photo { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px; }
+.ava-set { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.ava-set:has(.ava-color) { gap: 10px; }
+@media (max-width: 420px) { .ava-set:has(.ava-color) { gap: 8px; } }
+@media (max-width: 359px) { .ava-set:has(.ava-color) { gap: 4px; } }
+.ava-set + .ava-set { display: grid; grid-template-columns: repeat(6, minmax(0, 44px)); gap: 6px; }
+.ava-color { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; }
+.ava-pick { width: 100%; aspect-ratio: 1; min-width: 0; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface-2); color: var(--ink); font: 800 18px/1 var(--f-body); cursor: pointer; }
+.ava-pick .ava-ico { width: 24px; height: 24px; }
+.ava-color[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.ava-pick[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 /* окно «Выйти из аккаунта?» */
 .ask { padding: 0; width: min(360px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 /* место под полосу прокрутки есть всегда — иначе между длинной и короткой страницей всё сдвигается по горизонтали */
