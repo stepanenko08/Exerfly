@@ -425,7 +425,7 @@ for name, hand in ([] if PROC_ONLY else (('squat', RELAX), ('squat_arms_forward'
     if name == 'squat': clear_hands(clip, N)                                          # кисть не входит в бедро
     write(name, clip, N, [])
 if not PROC_ONLY:
-    clip, N = old_clip('pullup'); curl(clip, N, FIST); level(clip, N); align_hands(clip, N, [1, 0, 0]); pullup_body(clip, N); pin_pullup(clip, N); G = grips(clip, N)
+    clip, N = old_clip('pullup'); curl(clip, N, 'fist15'); level(clip, N); align_hands(clip, N, [1, 0, 0]); pullup_body(clip, N); pin_pullup(clip, N); G = grips(clip, N)
     gm = np.mean([(g['gl']+g['gr'])/2 for g in G], 0)
     pb_pos = oacc(old.meshes[[n for n in old.nodes if n.name == 'PullupBar'][0].mesh].primitives[0].attributes.POSITION)
     BY = pb_pos[:, 1].max()-0.25

@@ -365,3 +365,22 @@ def palm_on_top(clip, N, sd, top, x=None, d=(0.06, 0, 1.0), sink=0.004):
     w[1] = top-(ya+yb)/2-sink
     for f in range(N): keep_world(clip, f, sd+'Hand', R); bend_to(clip, f, (sd+'Arm', sd+'ForeArm', sd+'Hand'), w)
     print('  palm on bench: wrist', w.round(3), 'tilt %.0f, heel %.3f fingers %.3f (top %.3f), x %.2f..%.2f, fingers to z %.2f' % (tilt, w[1]+ya, w[1]+yb, top, w[0]+q[:, 0].min(), w[0]+q[:, 0].max(), w[2]+q[:, 2].max()))
+
+# ---------- кулак по толщине перекладины ----------
+def open_fist(name, r, tol=0.0015):
+    """Поза кисти name: каждый палец разжат ровно настолько, чтобы не входить в перекладину радиуса r."""
+    for sd in ('Left', 'Right'):
+        P0, P1 = HANDS[sd]['poses']['fist'], HANDS[sd]['poses']['flat']; RWh = wrot(REST(sd+'Hand')); ax = _nz(hax(RWh, sd)); pn = _nz(RWh@np.array(HANDS[sd]['palm'])); out = {}; info = []
+        c = REST(sd+'HandGrip')[:3, 3]+pn*(r-0.014)
+        for fg in ('Index', 'Middle', 'Ring', 'Pinky', 'Thumb'):
+            bs = [b for b in P0 if fg in b]; sel = region(*bs); best = None
+            for t in np.arange(0, (0.02+(r-0.014)*25 if fg == 'Index' else 0.24)+0.001, 0.02):
+                q = {}
+                for b in bs: a, z = np.array(P0[b], float), np.array(P1[b], float); z = z if a@z >= 0 else -z; v = a*(1-t)+z*t; q[b] = v/np.linalg.norm(v)
+                V = skin(rig.world({b: {'rotation': v[None]} for b, v in q.items()}, 0), sel)-c; d = np.linalg.norm(V-np.outer(V@ax, ax), axis=1).min(); pen = r-d
+                if t == 0: p0 = pen
+                if best is None or pen < best[0]-1e-4: best = (pen, t, q)
+                if pen < tol: break
+            out.update({b: best[2][b].tolist() for b in bs}); info.append('%s %.0f>%.0f mm t%.2f' % (fg, p0*1000, best[0]*1000, best[1]))
+        HANDS[sd]['poses'][name] = {**P0, **out}; print('  fist', name, sd, ', '.join(info))
+open_fist('fist14', 0.014); open_fist('fist15', 0.0152); open_fist('fist18', 0.018)
