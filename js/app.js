@@ -155,12 +155,18 @@
     });
   }
   /* смена темы: новая тема расходится кругом от переключателя (View Transitions; старый браузер — меняется сразу) */
-  let themeAnim = null;
+  let themeAnim = null, themeWanted = null;
   themeBtn.addEventListener('click', () => {
-    const next = currentTheme() === 'dark' ? 'light' : 'dark';
+    const next = (themeAnim ? themeWanted : currentTheme()) === 'dark' ? 'light' : 'dark';
+    themeWanted = next;
     const change = () => { applyTheme(next, true); animateThemeIcons(next); };
     if (!document.startViewTransition) { change(); return; }
-    if (themeAnim) themeAnim.skipTransition();
+    // клик во время анимации: обрываем её и меняем тему сразу — вторая анимация поверх первой роняла Chrome
+    if (themeAnim) {
+      themeAnim.skipTransition();
+      themeAnim.updateCallbackDone.then(change);
+      return;
+    }
     const root = document.documentElement, r = themeBtn.getBoundingClientRect();
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     const end = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
@@ -171,6 +177,12 @@
       { duration: 650, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'both', pseudoElement: '::view-transition-new(root)' }
     )).catch(() => {});
     vt.finished.finally(() => { if (themeAnim === vt) { themeAnim = null; root.classList.remove('theme-anim'); } });
+  });
+  // во время анимации снимок страницы перехватывает клики: ловим клик по месту переключателя, чтобы можно было сразу вернуться
+  document.addEventListener('click', (e) => {
+    if (!themeAnim || e.target !== document.documentElement) return;
+    const r = themeBtn.getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) themeBtn.click();
   });
   // пока пользователь сам не выбрал тему, следуем за системой
   applyTheme(currentTheme(), false);
