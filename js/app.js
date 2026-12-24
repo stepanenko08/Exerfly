@@ -211,9 +211,7 @@
   // наведение на кнопку языка крутит глобус на пол-оборота, уход курсора — на треть назад;
   // меридианы стоят через 60°, поэтому после остановки глобус выглядит как вначале
   let globeSpin = 0, globeTurn = 0;
-  const spinGlobe = (e, deg, ms) => {
-    const btn = e.target.closest('#lang-btn');
-    if (!btn || e.pointerType !== 'mouse' || btn.contains(e.relatedTarget)) return;
+  const turnGlobe = (btn, deg, ms) => {
     const lines = btn.querySelectorAll('.globe .mer');
     const from = globeTurn;
     // цель кратна 60°, даже если прошлое вращение прервали на середине
@@ -233,8 +231,15 @@
     };
     globeSpin = requestAnimationFrame(frame);
   };
+  const spinGlobe = (e, deg, ms) => {
+    const btn = e.target.closest('#lang-btn');
+    if (btn && e.pointerType === 'mouse' && !btn.contains(e.relatedTarget)) turnGlobe(btn, deg, ms);
+  };
   document.addEventListener('pointerover', (e) => spinGlobe(e, 180, 900));
   document.addEventListener('pointerout', (e) => spinGlobe(e, -120, 700));
+  // чем нажали в последний раз: на телефоне наведения нет, поэтому глобус крутится по нажатию
+  let lastPointer = 'mouse';
+  document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; }, true);
   const chev = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   const check = '<svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
   function renderHeader() {
@@ -282,7 +287,10 @@
   document.getElementById('skip').addEventListener('click', () => { app.focus(); app.scrollIntoView(); });
   function setMenu(open, focusFirst) {
     const btn = document.getElementById('lang-btn'), menu = document.getElementById('lang-menu');
+    const wasOpen = !menu.hidden;
     menu.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+    if (wasOpen && !open) turnGlobe(btn, -120, 700); // меню закрыли любым способом, в том числе нажатием мимо
+    else if (!wasOpen && open && lastPointer !== 'mouse') turnGlobe(btn, 180, 900);
     if (open && focusFirst) (menu.querySelector('[aria-selected="true"]') || menu.querySelector('button')).focus();
   }
   langBox.addEventListener('click', e => {
@@ -290,7 +298,7 @@
     const b = e.target.closest('[data-lang]'); if (!b) return;
     S.lang = b.dataset.lang; store.set('exerfly-lang', S.lang);
     renderHeader(); if (isAccPage()) keepForm(renderAccount); else route(true);
-    document.getElementById('lang-btn').focus();
+    document.getElementById('lang-btn').focus(); turnGlobe(document.getElementById('lang-btn'), -120, 700);
   });
   langBox.addEventListener('keydown', e => {
     const items = [...langBox.querySelectorAll('[data-lang]')], i = items.indexOf(document.activeElement);
