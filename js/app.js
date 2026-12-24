@@ -178,7 +178,41 @@
   /* ---------- шапка и выбор языка ---------- */
   const langBox = document.getElementById('lang');
   // глобус: контур, экватор, меридиан, две параллели и центральная ось
-  const globe = '<svg class="globe" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.4" ry="9.2"/><path d="M12 2.8v18.4M2.8 12h18.4M4.6 6.9c4.6 2.4 10.2 2.4 14.8 0M4.6 17.1c4.6-2.4 10.2-2.4 14.8 0"/></svg>';
+  // меридианы глобуса: дуги на шаре; дуги на задней стороне скрыты
+  const MERIDIANS = [-30, 30, 90, 150, 210, 270];
+  const meridian = (deg) => {
+    const a = deg * Math.PI / 180, x = Math.sin(a);
+    return { d: `M12 2.8A${(9.2 * Math.abs(x)).toFixed(2)} 9.2 0 0 ${x >= 0 ? 1 : 0} 12 21.2`, front: Math.cos(a) > 0 };
+  };
+  const globe = '<svg class="globe" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2"/><path d="M2.8 12h18.4M4.6 6.9c4.6 2.4 10.2 2.4 14.8 0M4.6 17.1c4.6-2.4 10.2-2.4 14.8 0"/>'
+    + MERIDIANS.map((deg) => { const m = meridian(deg); return `<path class="mer" d="${m.d}"${m.front ? '' : ' opacity="0"'}/>`; }).join('') + '</svg>';
+  // наведение на кнопку языка крутит глобус на пол-оборота, уход курсора — на треть назад;
+  // меридианы стоят через 60°, поэтому после остановки глобус выглядит как вначале
+  let globeSpin = 0, globeTurn = 0;
+  const spinGlobe = (e, deg, ms) => {
+    const btn = e.target.closest('#lang-btn');
+    if (!btn || e.pointerType !== 'mouse' || btn.contains(e.relatedTarget)) return;
+    const lines = btn.querySelectorAll('.globe .mer');
+    const from = globeTurn;
+    // цель кратна 60°, даже если прошлое вращение прервали на середине
+    const to = Math.round((from + deg) / 60) * 60;
+    let start = 0;
+    cancelAnimationFrame(globeSpin);
+    const frame = (now) => {
+      start = start || now;
+      const p = Math.min((now - start) / ms, 1);
+      globeTurn = from + (to - from) * (0.5 - Math.cos(Math.PI * p) / 2);
+      lines.forEach((line, i) => {
+        const m = meridian(MERIDIANS[i] + globeTurn);
+        line.setAttribute('d', m.d);
+        line.setAttribute('opacity', m.front ? '1' : '0');
+      });
+      if (p < 1) globeSpin = requestAnimationFrame(frame);
+    };
+    globeSpin = requestAnimationFrame(frame);
+  };
+  document.addEventListener('pointerover', (e) => spinGlobe(e, 180, 900));
+  document.addEventListener('pointerout', (e) => spinGlobe(e, -120, 700));
   const chev = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   const check = '<svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
   function renderHeader() {
