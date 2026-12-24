@@ -607,7 +607,9 @@
   const VID_STEP = 80, vidQueue = new Set();
   let vidQueueTimer = 0;
   function vidEnqueue(v) {
-    v._on = true; vidQueue.add(v);
+    v._on = true;
+    if (v.readyState >= 3 && v._path === vidSrc(v)) { vidPlay(v.previousElementSibling, v); return; } /* уже загружено — играет сразу, без очереди */
+    vidQueue.add(v);
     if (!vidQueueTimer) vidQueueTimer = setTimeout(vidNext, 0);
   }
   function vidNext() {
