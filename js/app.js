@@ -1129,8 +1129,7 @@
     return `<section class="box acc-card">
             <h2>${esc(a.bodyTitle)}</h2>
             <form id="acc-body" class="acc-form">
-              ${field('birth', `type="date" autocomplete="bday" min="1900-01-01" max="${today}"`)}
-              <div class="acc-two">${field('height', 'type="number" inputmode="numeric" min="50" max="250" step="1"')}${field('weight', 'type="number" inputmode="decimal" min="20" max="300" step="0.1"')}</div>
+              <div class="acc-three">${field('birth', `type="date" autocomplete="bday" min="1900-01-01" max="${today}"`)}${field('height', 'type="number" inputmode="numeric" min="50" max="250" step="1"')}${field('weight', 'type="number" inputmode="decimal" min="20" max="300" step="0.1"')}</div>
               <button type="submit" class="btn" disabled>${esc(a.save)}</button>
             </form>
             <p class="acc-soon">${esc(a.bodyHint)}</p>
@@ -1180,7 +1179,7 @@
             <form id="acc-name" class="acc-form">
               <label class="fld"><span>${esc(a.name)}</span><span class="row"><input name="name" type="text" autocomplete="name" maxlength="40" value="${esc(name)}"><button type="submit" class="btn" disabled>${esc(a.save)}</button></span></label>
             </form>
-            <div class="fld"><span>${esc(a.email)}</span><p class="acc-val">${esc(u.email)}</p>${u.google ? `<p class="acc-via">${GOOGLE_G}${esc(a.viaGoogle)}</p>` : ''}</div>
+            <div class="fld"><span>${esc(a.email)}</span><p class="acc-val">${esc(u.email).replace('@', '<wbr>@')}</p>${u.google ? `<p class="acc-via">${GOOGLE_G}${esc(a.viaGoogle)}</p>` : ''}</div>
             <button type="button" class="btn acc-out" data-acc="out">${esc(a.signOut)}</button>
           </section>
           ${bodyBox(a)}
