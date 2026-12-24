@@ -1176,7 +1176,7 @@
         <p class="acc-note">${esc(a.guestNote)}</p>`;
     } else {
       const name = u.name || '';
-      body = `<header class="acc-head acc-hello"><button type="button" class="ava-btn" data-acc="ava" aria-label="${esc(a.avaTitle)}" title="${esc(a.avaTitle)}">${avaSpan(myAvatar(), 'big', helloAttr())}<i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l1-4.5L16 4.5 19.500 8 8.500 19Z"/></svg></i><b class="ava-veil" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="rotate(45 12 12)"><rect x="8.6" y="1" width="6.8" height="3.6" rx="1.2"/><path d="M8.6 7.200h6.8v10L12 22.800l-3.4-5.6ZM8.6 17.200h6.8"/><path class="f" d="M10.600 20.500h2.8L12 22.800Z"/></g></svg></b></button>
+      body = `<header class="acc-head acc-hello"><button type="button" class="ava-btn" data-acc="ava" aria-label="${esc(a.avaTitle)}" title="${esc(a.avaTitle)}">${avaSpan(myAvatar(), 'big', helloAttr())}<i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l1-4.5L16 4.5 19.500 8 8.500 19Z"/></svg></i><b class="ava-veil" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="rotate(45 12 12)"><rect x="8.6" y="-.8" width="6.8" height="3.6" rx="1.2"/><path d="M8.6 5.400h6.8v13L12 24.400l-3.4-6ZM8.6 18.400h6.8"/><path class="f" d="M10.600 21.900h2.8L12 24.400Z"/></g></svg></b></button>
           <div><p class="eyebrow">${esc(a.profile)}</p><h1 tabindex="-1">${esc(name ? fill(a.hello, { name }) : a.helloNoName)}</h1></div></header>
         <div class="acc-grid">
           <section class="box acc-card">

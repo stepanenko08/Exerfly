@@ -611,7 +611,7 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .tab[aria-current="page"] .me-ava { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--heat); }
 .ava-btn { position: relative; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; display: grid; }
 .ava-veil { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .58); color: #fff; opacity: 0; pointer-events: none; transition: opacity .2s; }
-.ava-veil svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.ava-veil svg { width: 30px; height: 30px; fill: none; color: #c6cad1; overflow: visible; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .ava-veil svg .f { fill: currentColor; }
 .ava-btn:focus-visible .ava-veil { opacity: 1; }
 .ava-btn:focus-visible i { opacity: 0; }
