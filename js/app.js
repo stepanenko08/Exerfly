@@ -584,8 +584,9 @@
   /* прогрев: видео карточек, до которых меньше экрана, скачиваются заранее и ждут в памяти (на любом числе карточек в ряду) */
   const vidReady = new Map(), vidNear = new Set();
   let vidWarmIO = null;
-  /* компьютер и ноутбук: при быстрой прокрутке видео не скачиваются и не играют — всё включается, когда прокрутка замедлится.
-     «Быстро» = больше 250 px за 150 мс (один щелчок колёсика мыши — около 100 px). На телефоне и планшете не действует. */
+  /* компьютер и ноутбук: видео играют только при медленной прокрутке. Чуть быстрее — все замирают и не скачиваются,
+     пока прокрутка не остановится совсем. «Быстрее» = больше 150 px за 150 мс (один щелчок колёсика — около 100 px).
+     На телефоне и планшете не действует. */
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
   let fastScroll = false, fastTimer = 0, scrollLog = [];
   addEventListener('scroll', () => {
@@ -593,15 +594,34 @@
     const now = performance.now(), y = window.scrollY;
     scrollLog.push([now, y]);
     while (now - scrollLog[0][0] > 150) scrollLog.shift();
-    if (Math.abs(y - scrollLog[0][1]) <= 250) return;
-    if (!fastScroll) { fastScroll = true; document.querySelectorAll('.card-vid').forEach(v => { if (v._on) v.pause(); }); }
+    if (!fastScroll && Math.abs(y - scrollLog[0][1]) <= 150) return;
+    if (!fastScroll) { fastScroll = true; vidQueue.clear(); document.querySelectorAll('.card-vid').forEach(v => { if (v._on) v.pause(); }); }
     clearTimeout(fastTimer);
     fastTimer = setTimeout(() => {
       fastScroll = false; scrollLog = [];
       vidNear.forEach(vidWarm);
-      document.querySelectorAll('.card-vid').forEach(v => { if (v._on && !v._failed) vidPlay(v.previousElementSibling, v); });
-    }, 180);
+      document.querySelectorAll('.card-vid').forEach(v => { if (v._on && !v._failed) vidEnqueue(v); });
+    }, 200);
   }, { passive: true });
+  /* компьютер: видео запускаются по одному, от центра экрана к краям, с шагом VID_STEP мс — одновременный старт всех карточек давал рывок */
+  const VID_STEP = 80, vidQueue = new Set();
+  let vidQueueTimer = 0;
+  function vidEnqueue(v) {
+    v._on = true; vidQueue.add(v);
+    if (!vidQueueTimer) vidQueueTimer = setTimeout(vidNext, 0);
+  }
+  function vidNext() {
+    vidQueueTimer = 0;
+    let best = null, bestD = Infinity;
+    vidQueue.forEach(v => {
+      if (!v._on || !v.isConnected) { vidQueue.delete(v); return; }
+      const b = v.getBoundingClientRect(), d = Math.hypot(b.left + b.width / 2 - innerWidth / 2, b.top + b.height / 2 - innerHeight / 2);
+      if (d < bestD) { bestD = d; best = v; }
+    });
+    if (!best) return;
+    vidPlay(best.previousElementSibling, best);
+    vidQueueTimer = setTimeout(vidNext, VID_STEP);
+  }
   function vidWarm(v) {
     const path = vidSrc(v);
     if (fastScroll || vidReady.has(path) || !window.fetch) return;
@@ -609,9 +629,41 @@
     fetch(path).then(r => r.ok ? r.blob() : Promise.reject()).then(b => vidReady.set(path, URL.createObjectURL(b))).catch(() => vidReady.delete(path));
   }
   function vidFail(img, v) { v._failed = true; v.closest('.card-fig').classList.remove('live'); v.removeAttribute('src'); v.load(); if (v._on) playAnim(img, true); }
-  function vidStop(v) { v._on = false; v.pause(); v.closest('.card-fig').classList.remove('live'); if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } }
+  function vidDrop(v) { v.closest('.card-fig').classList.remove('live'); if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } }
+  /* компьютер: ушедшее с экрана видео только ставится на паузу (не выгружается); телефон: выгружается, чтобы не занимать память */
+  function vidStop(v) { v._on = false; vidQueue.delete(v); v.pause(); if (!finePointer.matches) vidDrop(v); }
+  /* компьютер: после отрисовки каталога все видео по одному заранее загружаются и ждут на первом кадре */
+  let prepTimer = 0;
+  function vidPrepareAll() {
+    clearTimeout(prepTimer);
+    if (!finePointer.matches) return;
+    const list = [...document.querySelectorAll('.card-vid')];
+    const step = () => {
+      if (!fastScroll) {
+        let v = list.shift();
+        while (v && (!v.isConnected || v._failed || v.getAttribute('src'))) v = list.shift();
+        if (!v) return;
+        v.muted = true; v.preload = 'auto'; v._path = vidSrc(v); v.src = vidReady.get(v._path) || v._path;
+      }
+      prepTimer = setTimeout(step, VID_STEP);
+    };
+    prepTimer = setTimeout(step, VID_STEP);
+  }
+  /* компьютер: полоса под липкой шапкой и строкой фильтров не считается видимой частью экрана */
+  function observeCards(imgs) {
+    if (cardAnimIO) cardAnimIO.disconnect();
+    const bar = document.querySelector('.toolbar');
+    const top = finePointer.matches && bar ? Math.round((parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight) : 0;
+    cardAnimIO = new IntersectionObserver(es => es.forEach(e => setAnim(e.target, e.intersectionRatio >= 0.6)), { rootMargin: `${-top}px 0px 0px 0px`, threshold: [0, 0.6] });
+    imgs.forEach(img => cardAnimIO.observe(img));
+  }
+  let resizeTimer = 0;
+  addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => {
+    const imgs = [...document.querySelectorAll('img.card-photo[data-anim]')];
+    if (imgs.length && window.IntersectionObserver) observeCards(imgs);
+  }, 200); });
   function vidPlay(img, v) {
-    v._on = true; v.muted = true; v.defaultMuted = true; v.playsInline = true;
+    v._on = true; vidQueue.delete(v); v.muted = true; v.defaultMuted = true; v.playsInline = true;
     if (v._failed) { playAnim(img, true); return; }
     if (fastScroll) return;
     const path = vidSrc(v);
@@ -619,7 +671,7 @@
     const p = v.play();
     if (p && p.catch) p.catch(err => { if (err && err.name === 'NotAllowedError') vidFail(img, v); });
   }
-  const animStart = img => { const v = vidOf(img); v ? vidPlay(img, v) : playAnim(img, true); };
+  const animStart = img => { const v = vidOf(img); !v ? playAnim(img, true) : finePointer.matches ? vidEnqueue(v) : vidPlay(img, v); };
   const animStop = img => { const v = vidOf(img); v ? vidStop(v) : playAnim(img, false); };
   const setAnim = (img, on) => on ? animStart(img) : animStop(img);
   function bindCardAnims(root) {
@@ -632,13 +684,12 @@
       v.addEventListener('playing', () => { if (v._on) v.closest('.card-fig').classList.add('live'); });
       v.addEventListener('error', () => { if (v.getAttribute('src')) vidFail(img, v); }); });
     if (window.IntersectionObserver) {
-      cardAnimIO = new IntersectionObserver(es => es.forEach(e => setAnim(e.target, e.intersectionRatio >= 0.6)), { threshold: [0, 0.6] });
-      imgs.forEach(img => cardAnimIO.observe(img));
+      observeCards(imgs);
       vidWarmIO = new IntersectionObserver(es => es.forEach(e => {
         const v = vidOf(e.target);
         if (e.isIntersecting) { vidNear.add(v); vidWarm(v); } else vidNear.delete(v);
       }), { rootMargin: '100% 0px' });
-      imgs.forEach(img => { if (vidOf(img)) vidWarmIO.observe(img); });
+      if (finePointer.matches) vidPrepareAll(); else imgs.forEach(img => { if (vidOf(img)) vidWarmIO.observe(img); });
     } else {
       imgs.forEach(img => { const c = img.closest('li');
         c.addEventListener('pointerenter', () => setAnim(img, true)); c.addEventListener('pointerleave', () => setAnim(img, false));
@@ -648,6 +699,9 @@
   /* смена темы: видео нужной темы подставляется у играющих карточек сразу */
   new MutationObserver(() => vidNear.forEach(vidWarm)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   new MutationObserver(() => document.querySelectorAll('.card-vid').forEach(v => { if (v._on && !v._failed) { v.closest('.card-fig').classList.remove('live'); const img = v.previousElementSibling; vidPlay(img, v); } }))
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  /* компьютер: смена темы — у видео на паузе фон старой темы, поэтому они выгружаются и готовятся заново */
+  new MutationObserver(() => { if (!finePointer.matches) return; document.querySelectorAll('.card-vid').forEach(v => { if (!v._on) vidDrop(v); }); vidPrepareAll(); })
     .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   function card(ex) {
     const x = exText(ex);
