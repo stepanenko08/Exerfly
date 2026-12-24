@@ -19,7 +19,7 @@
       if (ui) ui.style.outline = 'none';
     });
   }
-  const LANGS = ['sk', 'en', 'uk', 'ru'];
+  const LANGS = ['sk', 'en', 'es', 'uk', 'ru'];
   const DEFAULT_LANG = 'sk';
   const app = document.getElementById('app');
   const byId = Object.fromEntries(D.EXERCISES.map(e => [e.id, e]));
