@@ -430,12 +430,12 @@ ROW_TURN = 0.0; _W = body_W(row_body(0)); ROW_TURN = (_W('RightArm')[1, 3]-_W('L
 def row_bar(s):
     """Гриф: внизу висит под плечами у голеней, вверх идёт вдоль бёдер и касается низа живота."""
     P = row_body(s); W = body_W(P); H = W('Hips')[:3, 3]; U_ = nz(W('Neck')[:3, 3]-H); F_ = nz(np.cross([1, 0, 0], U_)); S = (W('LeftArm')[:3, 3]+W('RightArm')[:3, 3])/2
-    lo = np.array([0, S[1]-np.sqrt((REACH*0.985)**2-(ROW_G-0.175)**2), S[2]-0.005]); V = skin(W, R_TRUNK | R_LEGS); p = H+U_*0.130
-    hi = p+F_*(touch(V, p, F_, 0.16)+0.003); hi[0] = 0; b = lo+(hi-lo)*s
+    lo = np.array([0, S[1]-np.sqrt((REACH*0.985)**2-(ROW_G-0.175)**2), S[2]-0.005]); V = skin(W, R_TRUNK | R_LEGS); p = H+U_*0.095
+    hi = p+F_*(touch(V, p, F_, 0.16)+0.024); hi[0] = 0; b = lo+(hi-lo)*s
     b[2] += max(0, touch(skin(W, R_LEGS), b, (0, 0, 1), 0.27)+0.010); return b
 ROW_S = np.linspace(0, 1, 25); ROW_B = np.array([row_bar(s_) for s_ in ROW_S]); _z = ROW_B[:, 2]; _g = np.array([1, 3, 5, 6, 5, 3, 1])/24.; _z = np.maximum(_z, np.convolve(np.pad(_z, 3, 'edge'), _g, 'valid')); ROW_B[:, 2] = np.convolve(np.pad(_z, 3, 'edge'), _g, 'valid'); ROW_B[-1] = row_bar(1.0)
 print('  barbell row bar y', ROW_B[::6, 1].round(2), 'z', ROW_B[::6, 2].round(3)); WARN.clear()
-ROW_POLE = None; ROW_EX = 0.060                                 # локти вверху: у боков, предплечья параллельны
+ROW_POLE = None; ROW_EX = 0.080                                 # локти вверху: у боков, предплечья параллельны
 def row_fn(P):
     s = P['s']; P.update(row_body(s)); W = body_W(P); H = W('Hips')[:3, 3]; U_ = nz(W('Neck')[:3, 3]-H); F_ = nz(np.cross([1, 0, 0], U_)); b = np.array([np.interp(s, ROW_S, ROW_B[:, i]) for i in range(3)])
     for k, sd, sg in (('L', 'Left', 1), ('R', 'Right', -1)):
@@ -871,7 +871,7 @@ _q = _V[(np.abs(_V[:, 0]) < 0.17) & (_V[:, 2] > LP_SZ-0.18) & (_V[:, 2] < LP_SZ+
 _q = _V[(np.abs(_V[:, 0]) > 0.04) & (np.abs(_V[:, 0]) < 0.23)]; _ky = float(touch(_q, [0, 0, _kz], (0, 1, 0), 0.23, r=0.055)-0.005); print('  lat pulldown seat %.3f roller y %.3f' % (LP_SEAT, _ky))
 LPT = cable_tower('CableTowerLP', 0.62, 2.33, seat=(LP_SZ, LP_SEAT, _kz, _ky))
 LPBAR = handle_bar('LatBar', 0.58, bend=1)
-LP_POLE = None; LP_G = 0.35
+LP_POLE = None; LP_G = 0.35; LP_UP, LP_F0 = (0.075, 0.0) if ARM_W > 0.512 else (0.050, 0.010)      # внизу локти не прижаты к бокам: гриф у ключиц, локоть чуть в стороне
 def lp_fn(P):
     s = P['s']; P.update(lp_body(s))
     W = body_W(P); Sm = (W('LeftArm')[:3, 3]+W('RightArm')[:3, 3])/2
@@ -879,9 +879,9 @@ def lp_fn(P):
     for k, sg in (('L', 1), ('R', -1)):
         S = W(('Left' if k == 'L' else 'Right')+'Arm')[:3, 3]; dx = LP_G-abs(S[0])
         top = np.array([sg*LP_G, S[1]+np.sqrt((REACH*0.975)**2-dx**2-0.17**2), S[2]+0.17])
-        bot = Sm+F_*0.187+U_*0.045+np.array([sg*LP_G, 0, 0])
+        bot = Sm+F_*0.187+U_*LP_UP+np.array([sg*LP_G, 0, 0])
         P['grip'+k] = top+(bot-top)*s+F_*0.03*np.sin(np.pi*s)
-        P['elbow'+k] = LP_POLE(s)[0 if k == 'L' else 1] if LP_POLE else elbow_plane(S, P['grip'+k], F_, 0.035, sg)                     # локти движутся в плоскости спины, не уходят назад
+        P['elbow'+k] = LP_POLE(s)[0 if k == 'L' else 1] if LP_POLE else elbow_plane(S, P['grip'+k], F_, 0.035+(LP_F0-0.035)*s, sg)                     # локти движутся в плоскости спины, не уходят назад
         P['axis'+k] = np.array([1.0, 0, 0]); P['palm'+k] = nz(np.array([0, 0.3, 1.0]))
     return P
 LP_POLE = smooth_poles(lambda q: [lp_fn(dict(s=q))['elbow'+k] for k in 'LR'])
