@@ -14,10 +14,11 @@ async def main():
         b=await p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         pg=await b.new_page(viewport={'width':640,'height':560})
         await pg.goto('http://localhost:8790/r.html'); await pg.wait_for_function('!!window.shot')
-        for who in 'mf':
+        for who in os.environ.get('WHO','mf'):
             for arg in sys.argv[2:]:
                 id_,_,fr=arg.partition(':'); ex=next(e for e in D['EXERCISES'] if e['id']==id_); m=ex['model']; anim=m['variants'][0]['anim']
                 az,el,r=m['orbit'].split(); orbit=f"{az} {el} {float(r[:-1])+1.0}m"; start=float(fr) if fr else start_of(anim); t=time.time()
+                await pg.evaluate("a=>shot(...a)",[f'{who}.glb',anim,start,orbit,m['target'],'30deg']); await pg.wait_for_timeout(800)
                 dur=await pg.evaluate("a=>shot(...a)",[f'{who}.glb',anim,start,orbit,m['target'],'30deg'])
                 n=round(dur*fps)
                 for k in range(n):

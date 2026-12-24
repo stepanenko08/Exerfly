@@ -1,6 +1,6 @@
 <!doctype html><html><head><style>html,body{margin:0;background:transparent}model-viewer{width:640px;height:560px;--poster-color:transparent;--progress-bar-color:transparent;--progress-bar-height:0px;background:transparent}</style>
 <script type="module" src="model-viewer.min.js"></script></head><body>
-<model-viewer id="mv" animation-crossfade-duration="0" shadow-intensity="1" shadow-softness="0.8" exposure="1" interaction-prompt="none"></model-viewer>
+<model-viewer id="mv" animation-crossfade-duration="0" shadow-intensity="1" shadow-softness="0.8" exposure="1" interaction-prompt="none" max-camera-orbit="auto auto 30m"></model-viewer>
 <script>
 window.shot = async (src, anim, frac, orbit, target, fov) => {
   const mv = document.getElementById('mv');
