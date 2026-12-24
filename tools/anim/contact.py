@@ -58,7 +58,7 @@ def fix_back_squat(clip, N, half=0.40):
         up = _nz(W('Neck')[:3, 3]-W('Spine')[:3, 3]); back = _nz(np.cross(up, [1, 0, 0]))
         for sd, sg in (('Left', 1), ('Right', -1)):
             # кулак: ось хвата строго вдоль грифа, мировой поворот кисти из мокапа
-            Wh = W(sd+'Hand'); A = AXL if sd == 'Left' else AXR; g = Wh[:3, A[0]]*A[1]; g = g*np.sign(np.dot(g, ax))
+            Wh = W(sd+'Hand'); g = hax(Wh, sd); g = g*np.sign(np.dot(g, ax))
             Rh = rot_between(g, ax)@wrot(Wh); keep_world(clip, f, sd+'Hand', Rh); W1 = rig.world(clip, f)
             off = np.mean([W1(sd+'Hand'+q)[:3, 3] for q in GRIP], 0)-W1(sd+'Hand')[:3, 3]
             bend_to(clip, f, (sd+'Arm', sd+'ForeArm', sd+'Hand'), c+ax*sg*half-off, pole=-up*1.0+back*0.55+np.array([sg*0.35, 0, 0]))
@@ -168,8 +168,8 @@ def fix_overhead(clip, N, ext=12.0, XS=None, CZ=None):
             W = rig.world(clip, f)
             for sd, sg in (('Left', 1), ('Right', -1)):
                 S, E, H = (W(sd+b)[:3, 3] for b in ('Arm', 'ForeArm', 'Hand')); l = _nz(H-E)
-                h0 = _nz(REST(sd+'HandIndex1')[:3, 3]-REST(sd+'Hand')[:3, 3]); A = AXL if sd == 'Left' else AXR
-                x0 = wrot(REST(sd+'Hand'))[:, A[0]]*A[1]; x0 = _nz(x0-np.dot(x0, h0)*h0); p0 = PALM[sd]; s0 = np.sign(np.dot(np.cross(h0, x0), p0))
+                h0 = wrot(REST(sd+'Hand'))@np.array(HANDS[sd]['dir'])
+                x0 = hax(REST(sd+'Hand'), sd); h0 = _nz(h0-np.dot(x0, h0)*x0); p0 = PALM[sd]; s0 = np.sign(np.dot(np.cross(h0, x0), p0))
                 up = _nz([0, l[1], l[2]]); up = rax(-ext)@up               # ладонь чуть назад, гриф над запястьем
                 x1 = X*s0*np.sign(np.dot(np.cross(up, X), [0, 0.3, 1.0]))  # ладони вперёд-вверх
                 F0 = np.stack([h0, x0, np.cross(h0, x0)], 1); F1 = np.stack([up, x1, np.cross(up, x1)], 1); Rh = F1@F0.T@wrot(REST(sd+'Hand'))
@@ -238,3 +238,15 @@ def clear_hands(clip, N, dumbbells=False, gap=0.005, iters=7):
                 if push[f] > 1e-4: bend_to(clip, f, (sd+'Arm', sd+'ForeArm', sd+'Hand'), H0[sd][f]+np.array([sg*push[f], 0, 0]))
         if worst < 1e-3: break
     print('  hands: were %.0f / %.0f mm inside, moved out %.0f / %.0f mm, iterations %d' % (first['Left']*1000, first['Right']*1000, _env(need['Left']).max()*1000, _env(need['Right']).max()*1000, it+1))
+
+# ---------- кисть ровно поперёк грифа (клипы из записи движения) ----------
+def align_hands(clip, N, ax=None):
+    """Поворачивает кисти так, чтобы гриф лежал вдоль ладони; центр хвата остаётся на месте."""
+    _writable(clip, N); mx = 0
+    for f in range(N):
+        W = rig.world(clip, f); gl, gr = W('LeftHandGrip')[:3, 3].copy(), W('RightHandGrip')[:3, 3].copy(); d = _nz(gl-gr) if ax is None else _nz(ax)
+        for sd, g0 in (('Left', gl), ('Right', gr)):
+            W = rig.world(clip, f); g = hax(W(sd+'Hand'), sd); e = d*np.sign(np.dot(g, d)); mx = max(mx, np.degrees(np.arccos(np.clip(np.dot(g, e), -1, 1))))
+            Rh = rot_between(g, e)@wrot(W(sd+'Hand')); keep_world(clip, f, sd+'Hand', Rh); W = rig.world(clip, f)
+            bend_to(clip, f, (sd+'Arm', sd+'ForeArm', sd+'Hand'), g0-(W(sd+'HandGrip')[:3, 3]-W(sd+'Hand')[:3, 3]))
+    print('  hands aligned to bar, max turn %.0f°' % mx)

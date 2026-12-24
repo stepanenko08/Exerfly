@@ -146,14 +146,14 @@ window.EXERFLY_PROGRAMS = function (C) {
     return `<li><a class="p-card" href="#program/${esc(p.id)}">
       <div class="p-card-txt"><h3>${esc(p.name)}</h3>${p.desc ? `<p>${esc(p.desc)}</p>` : ''}
         <div class="p-card-foot"><span>${esc(meta(p.items))}</span>${p.level ? levelHTML(p.level) : ''}</div></div>
-      <div class="p-map">${bodyMap(a, b, { labels: false })}</div></a></li>`;
+      <div class="p-map">${bodyMap(a, b, { labels: false })}</div><i class="p-ring" aria-hidden="true"></i></a></li>`;
   }
   function planCard(p) {
     const n = P().names[p.id], cur = curPlan(), on = cur && cur.id === p.id;
     return `<li><a class="p-card plan${on ? ' on' : ''}" href="#plan/${p.id}">
       <div class="p-card-txt">${on ? `<span class="chip hot p-tag">${esc(P().planOn)}</span>` : ''}<h3>${esc(n[0])}</h3><p>${esc(n[1])}</p>
         <ol class="p-days">${p.days.map((d, i) => `<li${on && cur.next === i ? ' class="next"' : ''}>${esc(P().names[d][0])}</li>`).join('')}</ol>
-        <div class="p-card-foot"><span>${esc(P().week[p.week])}</span>${levelHTML(p.level)}</div></div></a></li>`;
+        <div class="p-card-foot"><span>${esc(P().week[p.week])}</span>${levelHTML(p.level)}</div></div><i class="p-ring" aria-hidden="true"></i></a></li>`;
   }
   function banner() {
     const t = P(), cur = curPlan();
@@ -529,6 +529,36 @@ window.EXERFLY_PROGRAMS = function (C) {
     const el = e.target; if (!route().startsWith('edit/') || !draft || !el.dataset.k) return;
     const i = +el.dataset.i, c = cleanItems([draft.items[i]])[0]; draft.items[i] = c; const v = c[el.dataset.k]; el.value = v == null ? '' : v; editSum();
   });
+  /* свет рамок у карточек идёт за курсором, как в календаре Windows; при прокрутке пересчитываем по последнему положению */
+  let glow = null, glowRAF = 0;
+  /* рамка активной карточки: внешний край ровный, внутренний отступает на 1 px вдали от курсора и до 4 px рядом с ним */
+  const RING = { min: 1, max: 4, reach: 95 };
+  function ring(w, h, r, mx, my) {
+    const pts = [], at = (x, y, nx, ny) => {
+      const d = Math.hypot(x - mx, y - my) / RING.reach, t = RING.min + (RING.max - RING.min) * Math.exp(-d * d);
+      pts.push((x + nx * t).toFixed(2) + ' ' + (y + ny * t).toFixed(2));
+    };
+    const line = (x1, y1, x2, y2, nx, ny) => { const n = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 8); for (let i = 0; i < n; i++) at(x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n, nx, ny); };
+    const arc = (cx, cy, from) => { for (let i = 0; i < 10; i++) { const a = from + Math.PI / 2 * i / 10, c = Math.cos(a), s = Math.sin(a); at(cx + r * c, cy + r * s, -c, -s); } };
+    line(r, 0, w - r, 0, 0, 1); arc(w - r, r, -Math.PI / 2); line(w, r, w, h - r, -1, 0); arc(w - r, h - r, 0);
+    line(w - r, h, r, h, 0, -1); arc(r, h - r, Math.PI / 2); line(0, h - r, 0, r, 1, 0); arc(r, r, Math.PI);
+    return `path(evenodd, "M0 0H${w}V${h}H0Z M${pts.join('L')}Z")`;
+  }
+  const glowDraw = () => {
+    glowRAF = 0;
+    const cards = app.querySelectorAll('.p-card'); if (!cards.length || !glow) return;
+    const rects = [...cards].map(c => c.getBoundingClientRect());
+    cards.forEach((c, i) => { c.style.setProperty('--mx', glow.x - rects[i].left + 'px'); c.style.setProperty('--my', glow.y - rects[i].top + 'px'); });
+    cards.forEach((c, i) => {
+      const hot = c.matches(':hover'), b = rects[i]; c.classList.toggle('p-hot', hot);
+      if (hot) c.style.setProperty('--ring', ring(b.width, b.height, parseFloat(getComputedStyle(c).borderTopLeftRadius) || 0, glow.x - b.left, glow.y - b.top));
+    });
+    app.classList.add('p-lit');
+  };
+  const glowAsk = () => { if (glow && !glowRAF) glowRAF = requestAnimationFrame(glowDraw); };
+  document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { glow = { x: e.clientX, y: e.clientY }; glowAsk(); } }, { passive: true });
+  addEventListener('scroll', glowAsk, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { glow = null; app.classList.remove('p-lit'); });
   app.addEventListener('focusin', e => { if (e.target.closest('.wo-row') && e.target.select) e.target.select(); });
   app.addEventListener('submit', e => { if (e.target.id === 'p-form') { e.preventDefault(); saveDraft(); } });
 

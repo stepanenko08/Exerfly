@@ -771,6 +771,9 @@ animate('triceps_pushdown', [(0, dict(s=0)), (0.3, dict(s=0)), (1.0, dict(s=1)),
 # ---------------- тяга каната к лицу ----------------
 FPT = cable_tower('CableTowerFP', 1.30, 1.62)
 ROPE = [dyn_cyl('RopeL', 0.014, M_RUBBER, 12), dyn_cyl('RopeR', 0.014, M_RUBBER, 12)]
+def _rope_end():                                                       # кусок каната в кулаке: ось X к большому пальцу, на конце — шишка
+    g = Geo(); tube(g, [-0.062, 0, 0], [0.062, 0, 0], 0.0145); sphere(g, [-0.062, 0, 0], 0.0145); sphere(g, [0.070, 0, 0], 0.024); return g
+RHAND = {k: add_node('RopeHand'+k, add_mesh([(M_RUBBER, _rope_end())])) for k in 'LR'}
 def facepull_fn(P):
     s = P['s']
     P.update(footL=(0.16, 0.10), footR=(-0.16, -0.02), toe=10, kneeout=4, hips=(0, RP['Hips'][1]-0.03, -0.03-0.015*s),
@@ -783,11 +786,11 @@ def facepull_fn(P):
         P['axis'+k] = np.array([0, 1.0, 0]); P['palm'+k] = np.array([-sg*1.0, 0, 0.3])
     return P
 def facepull_props(clip, N):
-    G = grips(clip, N); J, ends = [], {'l': [], 'r': []}
+    G = grips(clip, N); J, ends = [], {'l': [], 'r': []}; rot = {'l': [], 'r': []}
     for g in G:
         c = (g['gl']+g['gr'])/2; j = c+nz(FPT['pulley']-c)*0.16; J.append(j)
-        for sd in 'lr': ends[sd].append(g['g'+sd]-np.array([0, 0.05, 0]))
-    return cable_props(FPT, J)+stretch(ROPE[0], J, ends['l'])+stretch(ROPE[1], J, ends['r'])
+        for sd in 'lr': th = g['a'+sd]*(1 if sd == 'l' else HSG); ends[sd].append(g['g'+sd]-th*0.062); rot[sd].append(look(th, (0, 0, 1)))
+    return cable_props(FPT, J)+stretch(ROPE[0], J, ends['l'])+stretch(ROPE[1], J, ends['r'])+[q for sd in 'lr' for q in ((RHAND[sd.upper()], 'show', None), (RHAND[sd.upper()], 'translation', [g['g'+sd] for g in G]), (RHAND[sd.upper()], 'rotation', fix_sign(rot[sd])))]
 animate('face_pull', [(0, dict(s=0)), (0.4, dict(s=0)), (1.5, dict(s=1)), (1.85, dict(s=1)), (3.2, dict(s=0))],
         props_fn=facepull_props, grip=True, fn=facepull_fn)
 

@@ -23,3 +23,9 @@ python3 build2.py <персонаж ath.glb> <old_model/exercises.glb> <папк
 1. Mixamo → Download: FBX Binary, Without Skin, 30 FPS, Keyframe Reduction: none.
 2. FBX → GLB: `FBX2glTF -b --anim-framerate bake30 -i "Back Squat.fbx" -o glb/Back_Squat`
 3. Описать клип в clips.json: name, file, prop, from / to (кадры), pingpong.
+
+## Хват
+Пальцы: `clean/hand_rig5.py` (скелет кисти, веса, расчёт обхвата грифа по толщине пальцев). В сборке: `curl` ставит позу из hand.json, `hax` — направление грифа в кисти, `align_hands` (contact.py) ставит кисть ровно поперёк грифа в клипах из записи движения.
+
+## Проверка пересечений со снарядами
+`python3 pen.py модель_м.glb,модель_ж.glb leg_press,hip_thrust` — глубина в мм по частям тела.

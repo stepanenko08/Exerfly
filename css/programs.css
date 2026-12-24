@@ -12,6 +12,21 @@
 .p-card { flex: 1; min-width: 0; display: flex; gap: 14px; padding: 18px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); text-decoration: none; }
 .p-card:hover { border-color: color-mix(in srgb, var(--ink) 30%, var(--line)); }
 .p-card.on { border-color: var(--heat); }
+/* компьютер: рамка светится рядом с курсором, в том числе у соседних карточек (координаты --mx/--my ставит js/programs.js) */
+.p-ring { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .p-ring { display: block; }
+  .p-card { position: relative; }
+  .p-card:not(.on):hover { border-color: var(--line); }
+  .p-card::before, .p-card::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .45s ease; }
+  .p-card::before { padding: 1.5px; background: radial-gradient(100px circle at var(--mx, -999px) var(--my, -999px), color-mix(in srgb, var(--ink) 85%, transparent), transparent);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  .p-card::after { background: radial-gradient(80px circle at var(--mx, -999px) var(--my, -999px), color-mix(in srgb, var(--ink) 4%, transparent), transparent); }
+  /* карточка под курсором: рамка по всему периметру, у курсора толще (форму считает js/programs.js); проявляется и гаснет плавно */
+  .p-ring { position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; background: var(--ink); clip-path: var(--ring); opacity: 0; transition: opacity .45s ease; }
+  .p-lit .p-hot .p-ring { opacity: 1; }
+  .p-lit .p-card::before, .p-lit .p-card:hover::after { opacity: 1; }
+}
 .p-card-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
 .p-card h3 { margin: 0; font: 800 18px/1.25 var(--f-body); letter-spacing: -.01em; overflow-wrap: anywhere; }
 .p-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }

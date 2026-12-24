@@ -16,6 +16,7 @@ def signed_angle(a, b, axis):
     return np.degrees(np.arctan2(np.dot(np.cross(a, b), axis), np.dot(a, b)))
 
 RW = {b: wrot(REST(b)) for b in JOINTS}; RP = {b: REST(b)[:3, 3].copy() for b in JOINTS}
+for _s in ('Left', 'Right'): RP[_s+'HandGrip'] = REST(_s+'HandGrip')[:3, 3].copy()
 PAR = {b: short(dst.nodes[rig.parent[rig.idx[b]]].name) for b in JOINTS}
 def rwp(b): p = PAR[b]; return RW[p] if p in RW else np.eye(3)
 
@@ -56,9 +57,8 @@ class Pose:
         return c
 
 def _palm_rest(sd):
-    ax = AXL if sd == 'Left' else AXR
-    T = RW[sd+'Hand'][:, ax[0]]*ax[1]                              # ось хвата (поперёк кулака)
-    Hd = nz(RP[sd+'HandIndex1']-RP[sd+'Hand'])
+    T = hax(RW[sd+'Hand'], sd)                              # ось хвата (поперёк кулака)
+    Hd = nz(RP[sd+'HandMiddle1']-RP[sd+'Hand'])
     n = nz(np.cross(Hd, T)); n = n if np.dot(n, PALM[sd]) > 0 else -n
     return n
 PALM_REST = {sd: _palm_rest(sd) for sd in ('Left', 'Right')}
@@ -104,7 +104,7 @@ def solve(P):
         tw = 0
         if 'axis'+k in P:
             # ось хвата (поперёк кулака) — вдоль грифа/рукояти; ладонь лишь выбирает из двух вариантов
-            ax_ = AXL if sd == 'Left' else AXR; Tw = Dl@(RW[sd+'Hand'][:, ax_[0]]*ax_[1]); av = np.asarray(P['axis'+k], float)
+            Tw = Dl@hax(RW[sd+'Hand'], sd); av = np.asarray(P['axis'+k], float)
             cands = [signed_angle(Tw, av, l), signed_angle(Tw, -av, l)]
             hint = np.asarray(P.get('palm'+k, -l), float)
             prev = TW_PREV.get(k)
@@ -124,6 +124,8 @@ def solve(P):
         Dh = Rax(l, tw)@Dl
         pn = Dh@PALM_REST[sd]; fl = P.get('wrist'+k, 0)
         if fl: Dh = Rax(np.cross(l, pn), fl)@Dh
+        if 'axis'+k in P:                                              # гриф лежит точно поперёк ладони
+            g_ = Dh@hax(RW[sd+'Hand'], sd); av = nz(P['axis'+k]); Dh = rot_between(g_, av*np.sign(np.dot(g_, av)))@Dh
         D[c_] = Dh
     return po.clip(hips), po
 

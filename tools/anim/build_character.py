@@ -234,6 +234,7 @@ def fix_sign(q):
         if np.dot(q[k], q[k-1]) < 0: q[k] = -q[k]
     return q
 
+FCACHE = {}
 def write(name, clip, N, props):
     times = np.arange(N)/FPS; T = times[-1]
     an = Animation(name=name, channels=[], samplers=[])
@@ -246,6 +247,7 @@ def write(name, clip, N, props):
         for path, v in d.items():
             if path == 'scale': continue
             v = v[:N]; v = fix_sign(v) if path == 'rotation' else v
+            if path == 'rotation' and 'Hand' in bone[5:-1] and bone[-1] in '123': k_ = v[0].tobytes(); FCACHE.setdefault(k_, None); FCACHE[k_] = FCACHE[k_] if FCACHE[k_] is not None else add_acc(v[[0, -1]], 'VEC4'); ch(JOINTS[bone], path, tc, FCACHE[k_]); continue   # пальцы неподвижны — два ключа
             ch(JOINTS[bone], path, tf_, add_acc(v, 'VEC4' if path == 'rotation' else 'VEC3'))
     for node, path, v in props:
         if path == 'show': ch(node, 'scale', tc, add_acc(np.array([[1, 1, 1.], [1, 1, 1.]]), 'VEC3'))
@@ -254,11 +256,16 @@ def write(name, clip, N, props):
     dst.animations.append(an)
     print('  +', name, f'{T:.2f}s', len(an.channels), 'channels')
 
-GRIP = ['Index1', 'Index1', 'Index2']
+GRIP = ['Grip']                                                       # узел HandGrip — центр грифа в ладони (hand_rig5.py)
+HANDS = __import__('json').load(open(CHAR.replace('.glb', '.hand.json')))
 def palm_axis(side):
     R = rig.world({}, 0)(side+'Hand')[:3, :3]
     k = int(np.argmax(np.abs(R[2]))); return k, np.sign(R[2, k])
-AXL, AXR = palm_axis('Left'), palm_axis('Right')
+def hax(Wh, sd):
+    """Направление грифа в кисти (мировые координаты)."""
+    R = Wh[:3, :3]; return (R/np.linalg.norm(R, axis=0))@np.array(HANDS[sd]['axis'])*(1 if sd == 'Left' else HSG)
+_a = hax(rig.world({}, 0)('LeftHand'), 'Left')
+HSG = 1.0; HSG = np.sign(hax(rig.world({}, 0)('RightHand'), 'Right')[2]*_a[2])
 def grips(clip, N):
     out = []
     for f in range(N):
@@ -266,7 +273,7 @@ def grips(clip, N):
         # точка хвата = центр сжатого кулака (по фалангам пальцев)
         fist = lambda sd: np.mean([p(sd+'Hand'+f) for f in GRIP], 0)
         gl = fist('Left'); gr = fist('Right')
-        out.append(dict(gl=gl, gr=gr, al=W('LeftHand')[:3, AXL[0]]*AXL[1], ar=W('RightHand')[:3, AXR[0]]*AXR[1],
+        out.append(dict(gl=gl, gr=gr, al=hax(W('LeftHand'), 'Left'), ar=hax(W('RightHand'), 'Right'),
                         sh=(p('LeftArm')+p('RightArm'))/2, Wl=W('LeftHand')[:3, :3], Wr=W('RightHand')[:3, :3]))
     return out
 
@@ -286,25 +293,16 @@ def fit(clip):
 # палец-«варежка»: сгибаем вокруг оси ладони на заданный угол (кулак для снарядов, лёгкий сгиб без них)
 def axis_angle(a, deg):
     a = a/np.linalg.norm(a); h = np.radians(deg)/2; return np.r_[a*np.sin(h), np.cos(h)]
+def wrot(M):
+    R = M[:3, :3]; return R/np.linalg.norm(R, axis=0)
 REST = rig.world({}, 0)
 PALM = {}
 for side in ('Left', 'Right'):
-    hand = REST(side+'Hand')[:3, 3]; tip = REST(side+'HandIndex3')[:3, 3]; d = (tip-hand)/np.linalg.norm(tip-hand)
-    n = np.array([0, -1.0, 0]); n = n-np.dot(n, d)*d; PALM[side] = n/np.linalg.norm(n)
-def curl(clip, N, angles):
+        PALM[side] = wrot(REST(side+'Hand'))@np.array(HANDS[side]['palm'])
+def curl(clip, N, pose):
+    """Положение пальцев: 'fist' — обхват грифа, 'relax' — свободная кисть, 'flat' — прямая ладонь; можно {'Left': …, 'Right': …}."""
     for side in ('Left', 'Right'):
-        Rh = REST(side+'Hand')[:3, :3]
-        palm = -Rh[:, 2] if False else None
-        for i, ang in zip((1, 2, 3), angles[side] if isinstance(angles, dict) else angles):
-            b = f'{side}HandIndex{i}'
-            if b not in JOINTS: continue
-            Rb = REST(b)[:3, :3]
-            d = REST(f'{side}HandIndex{i+1}')[:3, 3]-REST(b)[:3, 3] if f'{side}HandIndex{i+1}' in rig.idx else Rb[:, 1]
-            d = d/np.linalg.norm(d)
-            n = PALM[side]                                   # нормаль ладони в мировых координатах (покой)
-            ax_w = np.cross(d, n); ax_b = Rb.T @ ax_w        # ось сгиба в системе кости
-            q = qmul(NEWR[b], axis_angle(ax_b, ang))
-            clip[b] = {'rotation': np.repeat(q[None], N, 0)}
+        for b, q in HANDS[side]['poses'][pose[side] if isinstance(pose, dict) else pose].items(): clip[b] = {'rotation': np.repeat(np.array(q)[None], N, 0)}
     return clip
 R_FWD = np.array([np.sqrt(.5), 0, 0, np.sqrt(.5)])
 def old_clip(name):
@@ -331,8 +329,6 @@ def rot_between(a, b):
     if np.linalg.norm(v) < 1e-9: return np.eye(3)
     vx = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
     return np.eye(3)+vx+vx@vx*(1/(1+c))
-def wrot(M):
-    R = M[:3, :3]; return R/np.linalg.norm(R, axis=0)
 def set_world_delta(clip, f, bone, Rd, W):
     """Повернуть кость на мировой поворот Rd (остальное тело ниже по иерархии следует за ней)."""
     P = wrot(W(short(dst.nodes[rig.parent[rig.idx[bone]]].name)))
@@ -370,7 +366,7 @@ def barbell_props(G, drop=0.0):
     return [(BAR, 'show', None), (BAR, 'translation', t), (BAR, 'rotation', fix_sign(r))]
 
 
-FIST, RELAX, FLAT = (70, 85, 55), (15, 20, 10), (5, 5, 5)
+FIST, RELAX, FLAT = 'fist', 'relax', 'flat'
 import os
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'contact.py')).read())
 PROC_ONLY = bool(os.environ.get('PROC_ONLY'))
@@ -380,9 +376,9 @@ for name, hand in ([] if PROC_ONLY else (('pushup', FLAT), ('squat', RELAX), ('s
     if name == 'squat': clear_hands(clip, N)                                          # кисть не входит в бедро
     write(name, clip, N, [])
 if not PROC_ONLY:
-    clip, N = old_clip('bench_press'); curl(clip, N, FIST); level(clip, N); G = grips(clip, N)
+    clip, N = old_clip('bench_press'); curl(clip, N, FIST); level(clip, N); align_hands(clip, N); G = grips(clip, N)
     write('bench_press', clip, N, [(BENCH, 'show', None)] + barbell_props(G))
-    clip, N = old_clip('pullup'); curl(clip, N, FIST); level(clip, N); G = grips(clip, N)
+    clip, N = old_clip('pullup'); curl(clip, N, FIST); level(clip, N); align_hands(clip, N, [1, 0, 0]); G = grips(clip, N)
     gm = np.mean([(g['gl']+g['gr'])/2 for g in G], 0)
     pb_pos = oacc(old.meshes[[n for n in old.nodes if n.name == 'PullupBar'][0].mesh].primitives[0].attributes.POSITION)
     BY = pb_pos[:, 1].max()-0.25
@@ -398,6 +394,7 @@ if not PROC_ONLY:
         level(clip, N, shoulders=c.get('symmetric', True))
         if c['name'] in ('back_squat', 'overhead_squat', 'pistol_squat'): plant_feet(clip, N, still=0.004 if c['name'] == 'pistol_squat' else 0.006)   # стопы на полу (contact.py)
         if c['name'] == 'pistol_squat': clear_hands(clip, N)                               # кисть не входит в бедро
+        if c['prop'] == 'barbell' and c['name'] not in ('back_squat', 'overhead_squat'): align_hands(clip, N)
         G = grips(clip, N) if c['prop'] != 'none' and c['prop'] != 'treadmill' else None
         props = []
         if c['name'] == 'back_squat': props = fix_back_squat(clip, N)               # гриф на трапециях (contact.py)
