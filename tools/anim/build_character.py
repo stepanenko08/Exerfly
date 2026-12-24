@@ -375,7 +375,10 @@ import os
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'contact.py')).read())
 PROC_ONLY = bool(os.environ.get('PROC_ONLY'))
 for name, hand in ([] if PROC_ONLY else (('pushup', FLAT), ('squat', RELAX), ('squat_arms_forward', RELAX))):
-    clip, N = old_clip(name); curl(clip, N, hand); level(clip, N); write(name, clip, N, [])
+    clip, N = old_clip(name); curl(clip, N, hand); level(clip, N)
+    if name.startswith('squat'): plant_feet(clip, N)                                 # стопы на полу (contact.py)
+    if name == 'squat': clear_hands(clip, N)                                          # кисть не входит в бедро
+    write(name, clip, N, [])
 if not PROC_ONLY:
     clip, N = old_clip('bench_press'); curl(clip, N, FIST); level(clip, N); G = grips(clip, N)
     write('bench_press', clip, N, [(BENCH, 'show', None)] + barbell_props(G))
@@ -393,9 +396,12 @@ if not PROC_ONLY:
         clip, N = load(c['file'], c.get('from', 0), c.get('to'), c.get('pingpong', False))
         curl(clip, N, FIST if c['prop'] in ('barbell', 'dumbbells', 'kettlebell') else FLAT if c['name'] == 'plank' else RELAX)
         level(clip, N, shoulders=c.get('symmetric', True))
+        if c['name'] in ('back_squat', 'overhead_squat', 'pistol_squat'): plant_feet(clip, N, still=0.004 if c['name'] == 'pistol_squat' else 0.006)   # стопы на полу (contact.py)
+        if c['name'] == 'pistol_squat': clear_hands(clip, N)                               # кисть не входит в бедро
         G = grips(clip, N) if c['prop'] != 'none' and c['prop'] != 'treadmill' else None
         props = []
         if c['name'] == 'back_squat': props = fix_back_squat(clip, N)               # гриф на трапециях (contact.py)
+        elif c['name'] == 'overhead_squat': props = fix_overhead(clip, N)           # гриф горизонтален, кисти прямые
         elif c['name'] == 'kettlebell_deadlift': props = fix_kettlebell(clip, N)    # гиря стоит на полу
         elif c['prop'] == 'barbell': props = barbell_props(G, c.get('drop', 0))
         elif c['prop'] == 'dumbbells':

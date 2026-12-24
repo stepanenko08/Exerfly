@@ -1118,6 +1118,24 @@
       <div class="seg acc-tabs" role="group" aria-label="${esc(a.cardsTitle)}">${[['photo', a.cardsPhoto], ['video', a.cardsVideo]].map(([v, x]) =>
         `<button type="button" data-acc="cards" data-v="${v}" aria-pressed="${(v === 'photo') === cardsPhoto}">${esc(x)}</button>`).join('')}</div>
       <p class="acc-soon">${esc(a.cardsHint)}</p></section>`;
+  /* дата рождения, рост и вес: в базе число или null, в поле — строка */
+  const BODY_KEYS = ['birth', 'height', 'weight'];
+  const bodyVal = k => { const v = ACC.data && ACC.data[k]; return v == null ? '' : String(v); };
+  const bodyKey = () => BODY_KEYS.map(bodyVal).join('|') + (ACC.data && !ACC.data.error ? '+' : '-');
+  function bodyBox(a) {
+    const off = ACC.data && !ACC.data.error ? '' : ' disabled'; /* пока данные не пришли, не даём затереть их пустыми */
+    const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const field = (k, attrs) => `<label class="fld"><span>${esc(a[k])}</span><input name="${k}" ${attrs} value="${esc(bodyVal(k))}"${off}></label>`;
+    return `<section class="box acc-card">
+            <h2>${esc(a.bodyTitle)}</h2>
+            <form id="acc-body" class="acc-form">
+              ${field('birth', `type="date" autocomplete="bday" min="1900-01-01" max="${today}"`)}
+              <div class="acc-two">${field('height', 'type="number" inputmode="numeric" min="50" max="250" step="1"')}${field('weight', 'type="number" inputmode="decimal" min="20" max="300" step="0.1"')}</div>
+              <button type="submit" class="btn" disabled>${esc(a.save)}</button>
+            </form>
+            <p class="acc-soon">${esc(a.bodyHint)}</p>
+          </section>`;
+  }
   function renderAccount() {
     const t = T(), a = t.acc, u = ACC.user;
     document.title = t.navProfile + ' · Exerfly';
@@ -1160,11 +1178,12 @@
           <section class="box acc-card">
             <h2>${esc(a.profile)}</h2>
             <form id="acc-name" class="acc-form">
-              <label class="fld"><span>${esc(a.name)}</span><span class="row"><input name="name" type="text" autocomplete="name" maxlength="40" value="${esc(name)}"><button type="submit" class="btn">${esc(a.save)}</button></span></label>
+              <label class="fld"><span>${esc(a.name)}</span><span class="row"><input name="name" type="text" autocomplete="name" maxlength="40" value="${esc(name)}"><button type="submit" class="btn" disabled>${esc(a.save)}</button></span></label>
             </form>
             <div class="fld"><span>${esc(a.email)}</span><p class="acc-val">${esc(u.email)}</p>${u.google ? `<p class="acc-via">${GOOGLE_G}${esc(a.viaGoogle)}</p>` : ''}</div>
             <button type="button" class="btn acc-out" data-acc="out">${esc(a.signOut)}</button>
           </section>
+          ${bodyBox(a)}
           <section class="box acc-card">
             <h2>${esc(t.favorites)}</h2>
             <p class="acc-stat"><b>${FAV.size}</b><span>${esc(a.favCount)}</span></p>
@@ -1215,6 +1234,18 @@
     else if (act === 'fav') { S.favOnly = true; location.hash = ''; }
     else if (act === 'reload') location.reload();
   });
+  /* «Сохранить» активна, только когда имя в поле отличается от сохранённого */
+  app.addEventListener('input', e => {
+    const f = e.target.form;
+    if (!isAccPage() || !f || f.id !== 'acc-name' || !ACC.user) return;
+    f.querySelector('[type="submit"]').disabled = e.target.value.trim() === (ACC.user.name || '').trim();
+  });
+  app.addEventListener('input', e => {
+    const f = e.target.form;
+    if (!isAccPage() || !f || f.id !== 'acc-body') return;
+    /* недописанная дата или число дают пустое value — считаем это изменением, браузер подскажет при сохранении */
+    f.querySelector('[type="submit"]').disabled = !BODY_KEYS.some(k => f.elements[k].value !== bodyVal(k) || f.elements[k].validity.badInput);
+  });
   app.addEventListener('submit', e => {
     if (!isAccPage()) return;
     e.preventDefault();
@@ -1222,6 +1253,14 @@
     if (f.id === 'acc-name') {
       const name = val('name');
       ACC.api.setName(name).then(() => { if (ACC.user) ACC.user.name = name; toast(a.saved); renderHeader(); renderAccount(); }).catch(() => toast(a.saveErr));
+      return;
+    }
+    if (f.id === 'acc-body') {
+      const num = n => (val(n) === '' ? null : Number(val(n)));
+      const body = { birth: val('birth') || null, height: num('height'), weight: num('weight') };
+      f.querySelector('[type="submit"]').disabled = true;
+      ACC.api.setBody(body).then(() => { ACC.data = { ...ACC.data, ...body }; toast(a.saved); if (isAccPage()) renderAccount(); })
+        .catch(() => { toast(a.saveErr); f.querySelector('[type="submit"]').disabled = false; });
       return;
     }
     const m = ACC.mode, email = val('email'), pass = f.elements.password ? f.elements.password.value : '', name = val('name');
@@ -1271,7 +1310,7 @@
   }
   /* изменения аккаунта (вход, выход, данные с другого устройства) */
   function onAccount(user, data) {
-    const was = ACC.user, before = [...FAV].sort().join(), first = !ACC.ready;
+    const was = ACC.user, before = [...FAV].sort().join(), first = !ACC.ready, bodyBefore = bodyKey();
     ACC.ready = true; ACC.user = user; ACC.data = data;
     if (user && data) { FAV.clear(); data.fav.forEach(id => byId[id] && FAV.add(id)); }
     else if (!user) { FAV.clear(); localFav().forEach(id => FAV.add(id)); if (was) ACC.mode = 'in'; }
@@ -1281,7 +1320,7 @@
       renderHeader();
       if (user && !was && isAccPage() && ACC.busy) { toast(T().acc.signedIn); ACC.hello = Date.now(); requestAnimationFrame(helloSparks); }
     }
-    if (isAccPage()) { if (first || userChanged || favChanged) { ACC.err = ''; renderAccount(); } }
+    if (isAccPage()) { if (first || userChanged || favChanged || bodyBefore !== bodyKey()) { ACC.err = ''; renderAccount(); } }
     else if (favChanged) {
       if (onCatalog && document.getElementById('results')) refresh();
       else { const fb = app.querySelector('.fav-big'); if (fb && byId[fb.dataset.v]) fb.outerHTML = favBtn(byId[fb.dataset.v], 'fav-big'); }

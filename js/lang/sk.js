@@ -29,7 +29,7 @@ EXERFLY.LANG.sk = {
       back: 'Späť na prihlásenie', guestNote: 'Bez prihlásenia sú obľúbené uložené len v tomto prehliadači.', loading: 'Pripájame sa…', failed: 'Nepodarilo sa pripojiť k účtu. Skontroluj internet a obnov stránku.',
       retry: 'Obnoviť stránku', hello: 'Ahoj, {name}!', helloNoName: 'Ahoj!', profile: 'Profil',
       save: 'Uložiť', saved: 'Uložené', viaGoogle: 'Prihlásenie cez Google', favCount: 'Cvikov v obľúbených',
-      openFav: 'Otvoriť obľúbené', soon: 'Čoskoro tu pribudnú tréningové predvoľby a denník.', cardsTitle: 'Karty cvikov', cardsPhoto: 'Fotky', cardsVideo: 'Videá', cardsHint: 'S fotkami sa katalóg načíta rýchlejšie a minie menej dát. Platí len na tomto zariadení.',
+      openFav: 'Otvoriť obľúbené', soon: 'Čoskoro tu pribudnú tréningové predvoľby a denník.', bodyTitle: 'Moje údaje', birth: 'Dátum narodenia', height: 'Výška, cm', weight: 'Hmotnosť, kg', bodyHint: 'Ostatní používatelia tieto údaje nevidia.', cardsTitle: 'Karty cvikov', cardsPhoto: 'Fotky', cardsVideo: 'Videá', cardsHint: 'S fotkami sa katalóg načíta rýchlejšie a minie menej dát. Platí len na tomto zariadení.',
       signOut: 'Odhlásiť sa', outAsk: 'Odhlásiť sa z účtu?', outNo: 'Zrušiť', signedOut: 'Odhlásenie prebehlo',
       signedIn: 'Prihlásenie prebehlo', saveErr: 'Nepodarilo sa uložiť. Skontroluj internet.', busy: 'Chvíľu strpenia…', show: 'Zobraziť heslo',
       hide: 'Skryť heslo', errInvalid: 'Nesprávny email alebo heslo.', errExists: 'Účet s týmto emailom už existuje — skús sa prihlásiť.', errWeak: 'Heslo je príliš krátke — aspoň 6 znakov.',

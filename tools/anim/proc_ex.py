@@ -108,7 +108,7 @@ def arms_relaxed(P):
     return P
 def lunge_keys(front):
     sg = 1 if front == 'L' else -1; F, B = 'foot'+front, 'foot'+('R' if front == 'L' else 'L')
-    fx, bx = sg*0.115, -sg*0.11; Hy = RP['Hips'][1]
+    fx, bx = sg*0.115, -sg*0.11; Hy = RP['Hips'][1]-0.006        # колени не «защёлкиваются» в стойке
     stand = {F: (fx, 0.06, 0, 0), B: (bx, 0.06, 0, 0), 'hips': (0, Hy, 0), 'pelvis': (0, 0, 0), 'spine': (0, 0, 0), 'neck': 0, 'swing': 0}
     return [  # (время от начала шага, поза)
         (0.00, stand),
@@ -123,7 +123,7 @@ def lunge_keys(front):
 keys = []
 for i, (t, p) in enumerate(lunge_keys('L')): keys.append((t, {**p, 'toe': 8} if i == 0 else p))
 for t, p in lunge_keys('R')[1:]: keys.append((2.55+t, p))
-animate('lunge', keys, hand=RELAX, grip=True, fn=arms_relaxed)
+animate('lunge', keys, hand=RELAX, grip=True, fn=arms_relaxed, clear='hands')
 
 # ---------------- жим штанги стоя ----------------
 OHP_FEET = dict(footL=(0.13, 0.06), footR=(-0.13, 0.06), toe=10)
@@ -301,15 +301,35 @@ def clear_bar(P, bar, side_legs=('Left', 'Right'), clr=0.085):
 
 # ---------------- румынская тяга ----------------
 RDL_FEET = dict(footL=(0.12, 0.08), footR=(-0.12, 0.08), toe=8)
+RDL_TH = 70; RDL_BACK = 0.255; RDL_KNEE = (173, 143)              # наклон корпуса, отвод таза, угол в колене (стоя / внизу)
+RDL_GRIP = 0.24
+def hips_for_knee(P, side, ang):
+    """Высота таза, при которой колено ноги side согнуто на заданный угол (180 — прямая)."""
+    h = np.array(P['hips'], float); Lm = LIMB[(side, 'leg')]; a, b = Lm['la'], Lm['lb']; L = np.sqrt(a*a+b*b-2*a*b*np.cos(np.radians(ang)))
+    n = len(WARN); c, po = solve({k: v for k, v in P.items() if not k.startswith(('hand', 'grip'))}); del WARN[n:]
+    hj = rig.world(c, 0)(side+'UpLeg')[:3, 3]; f = P['foot'+side[0]]; sg = 1 if side == 'Left' else -1
+    an = np.array([f[0], BALL_Y+(f[3] if len(f) > 3 else 0), f[1]])-Ry(P.get('toe', 8)*sg)@Rx(f[2] if len(f) > 2 else 0)@(RP[side+'ToeBase']-RP[side+'Foot'])
+    h[1] += an[1]+np.sqrt(L*L-(hj[0]-an[0])**2-(hj[2]-an[2])**2)-hj[1]; return tuple(h)
+def rdl_body(s):
+    th = RDL_TH*s
+    P = dict(**RDL_FEET, pelvis=(th*0.9, 0, 0), spine=(th*0.1, 0, 0), neck=-th*0.35, head=-th*0.2, kneeout=4, hips=(0, 0.9, -RDL_BACK*s))
+    P['hips'] = hips_for_knee(P, 'Left', RDL_KNEE[0]+(RDL_KNEE[1]-RDL_KNEE[0])*np.sin(np.pi/2*s)); return P
+def rdl_bar(s):
+    """Гриф скользит по ногам: руки прямые, точка касания — по коже (contact.py)."""
+    P = rdl_body(s); W = body_W(P); V = skin(W, R_LEGS | R_TRUNK); S = (W('LeftArm')[:3, 3]+W('RightArm')[:3, 3])/2
+    dx = RDL_GRIP-min(abs(W('LeftArm')[0, 3]), abs(W('RightArm')[0, 3])); L = np.sqrt((REACH*0.97)**2-dx**2); z = S[2]
+    for _ in range(12):
+        y = S[1]-np.sqrt(max(1e-6, L*L-(z-S[2])**2)); z += 0.7*(touch(V, [0, y, z], (0, 0, 1), 0.30)+0.004)
+    return y, z, S[2]
+RDL_S = np.linspace(0, 1, 31); RDL_P = np.array([rdl_bar(s_) for s_ in RDL_S])
+_z = RDL_P[:, 1]; _p = np.pad(_z, 3, 'edge'); _g = np.array([1, 3, 5, 6, 5, 3, 1])/24.; _z = np.maximum(_z, np.convolve(_p, _g, 'valid')); RDL_P[:, 1] = np.maximum(_z, np.convolve(np.pad(_z, 3, 'edge'), _g, 'valid'))
+print('  rdl bar y', RDL_P[::6, 0].round(2), 'z', RDL_P[::6, 1].round(3), 'shoulder z', RDL_P[::6, 2].round(2)); WARN.clear()
 def rdl_fn(P):
-    s = P['s']                                                  # 0 — стоя, 1 — внизу
-    th = 72*s                                                   # наклон корпуса: таз уходит назад, спина прямая
-    P.update(**RDL_FEET, pelvis=(th*0.9, 0, 0), spine=(th*0.1, 0, 0), neck=-th*0.35, head=-th*0.2, kneeout=4,
-             hips=(0, RP['Hips'][1]-0.075*s-0.012, -0.30*s))
-    gl = hang_grip(P, 0.24, 'Left'); dz = clear_bar(P, gl, clr=0.13)          # гриф скользит по бёдрам, не сквозь них
-    for k, sd in (('L', 'Left'), ('R', 'Right')):
-        P['grip'+k] = hang_grip(P, 0.24, sd)+np.array([0, 0, dz])
-        P['elbow'+k] = np.array([0.3 if k == 'L' else -0.3, 0, -1.0]); P['palm'+k] = np.array([0, 0, -1.0]); P['axis'+k] = np.array([1.0, 0, 0])
+    s = P['s']; P.update(rdl_body(s)); z = float(np.interp(s, RDL_S, RDL_P[:, 1])); S = (shoulder(P, 'Left')+shoulder(P, 'Right'))/2
+    dx = RDL_GRIP-min(abs(shoulder(P, 'Left')[0]), abs(shoulder(P, 'Right')[0])); y = S[1]-np.sqrt((REACH*0.97)**2-dx**2-(z-S[2])**2)
+    for k, sg in (('L', 1), ('R', -1)):
+        P['grip'+k] = np.array([sg*RDL_GRIP, y, z])
+        P['elbow'+k] = np.array([sg*0.3, 0, -1.0]); P['palm'+k] = np.array([0, 0, -1.0]); P['axis'+k] = np.array([1.0, 0, 0])
     return P
 animate('romanian_deadlift', [(0, dict(s=0)), (0.4, dict(s=0)), (1.9, dict(s=1)), (2.15, dict(s=1)), (3.25, dict(s=0))],
         props_fn=bar_track, grip=True, fn=rdl_fn)
@@ -547,19 +567,26 @@ animate('dumbbell_row', [(0, dict(s=0)), (0.3, dict(s=0)), (1.0, dict(s=1)), (1.
 # ---------------- болгарские выпады ----------------
 BSS_FX = 0.12
 FB_BSS = flat_bench('FlatBenchSplit', x=-0.10, z=-1.06)
+BSS_EDGE = -1.06+0.6; BSS_HEEL = 154                              # край скамьи; наклон задней стопы
+def bss_body(s, lift):
+    P = dict(toe=8, kneeout=4, pelvis=(5+13*s, 0, 0), spine=(3+3*s, 0, 0), neck=-6-8*s, head=-2, hips=(0.02, 0.9, 0.0-0.10*s), footL=(BSS_FX, 0.33), footR=(-0.10, -0.3, 60, 0.3))
+    top = hips_for_knee(P, 'Left', 168)[1]; P['hips'] = (0.02, top+(0.53*RP['Hips'][1]/0.9606-top)*s, 0.0-0.10*s)   # вверху передняя нога прямая
+    P['footR'] = foot_on_bench(np.array([-0.10, FB_TOP+0.07+lift, -0.43]), BSS_HEEL, 'Right', 8); P['kneeR'] = np.array([0, -1.0, 0.35]); P['toefollowR'] = True
+    return P
+def bss_gap(s, lift):
+    V = skin(body_W(bss_body(s, lift)), R_FOOT['Right']); return V[V[:, 2] < BSS_EDGE-0.01][:, 1].min()-FB_TOP
+BSS_S = np.linspace(0, 1, 11); BSS_L = np.zeros(11)               # задняя стопа лежит на подушке (по коже)
+for _ in range(4): BSS_L = BSS_L-np.array([bss_gap(s_, l_) for s_, l_ in zip(BSS_S, BSS_L)])-0.003
+print('  split squat: rear foot lowered by', (BSS_L[::5]*1000).round(0), 'mm'); WARN.clear()
 def bss_fn(P):
-    s = P['s']
-    P.update(toe=8, kneeout=4, pelvis=(6+12*s, 0, 0), spine=(3+3*s, 0, 0), neck=-6-8*s, head=-2,
-             hips=(0.02, 0.80-0.27*s, -0.04-0.06*s), footL=(BSS_FX, 0.36))
-    lb = LIMB[('Right', 'leg')]['lb']
-    P['footR'] = foot_on_bench(np.array([-0.10, FB_TOP+0.07, -0.43]), 150, 'Right', 8); P['kneeR'] = np.array([0, -1.0, 0.35]); P['toefollowR'] = True
+    s = P['s']; P.update(bss_body(s, float(np.interp(s, BSS_S, BSS_L))))
     for k, sd, sg in (('L', 'Left', 1), ('R', 'Right', -1)):
         S = shoulder(P, sd)
         P['grip'+k] = S+REACH*0.97*nz(np.array([sg*0.06, -1, 0.03]))
         P['elbow'+k] = np.array([sg*0.2, 0, -1.0]); P['palm'+k] = np.array([-sg*1.0, 0, 0]); P['axis'+k] = np.array([0, 0, 1.0])
     return P
 animate('bulgarian_split_squat', [(0, dict(s=0)), (0.35, dict(s=0)), (1.5, dict(s=1)), (1.7, dict(s=1)), (2.8, dict(s=0))],
-        props_fn=lambda c, N: [(FB_BSS, 'show', None)]+dumbbell_track(c, N), grip=True, fn=bss_fn)
+        props_fn=lambda c, N: [(FB_BSS, 'show', None)]+dumbbell_track(c, N), grip=True, fn=bss_fn, clear='dumbbells')
 
 # ---------------- ягодичный мост со штангой (hip thrust) ----------------
 HT_ZB = -0.40                                                    # центр скамьи (стоит поперёк)
@@ -846,7 +873,7 @@ def calf_fn(P):
     P['swing'] = 0
     return arms_relaxed(P)                                        # руки свободно вдоль тела
 animate('calf_raise', [(0, dict(s=0.3)), (0.25, dict(s=0)), (0.55, dict(s=0)), (1.2, dict(s=1)), (1.6, dict(s=1)), (2.2, dict(s=0.3))],
-        props_fn=lambda c, N: [(STEP, 'show', None)], hand=RELAX, grip=True, fn=calf_fn)
+        props_fn=lambda c, N: [(STEP, 'show', None)], hand=RELAX, grip=True, fn=calf_fn, clear='hands')
 
 # ---------------- жим ногами (платформа под 45°) ----------------
 LP_R = nz(np.array([0, 1.0, 1.0]))                                # направление салазок

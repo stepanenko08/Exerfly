@@ -1,6 +1,6 @@
 /* Exerfly — личный кабинет: вход (email + пароль, Google) и данные пользователя в Firebase.
    Этот файл только связывает сайт с Firebase; всё, что видно на экране, рисует js/app.js.
-   Данные в базе: users/{uid} = { name, email, fav: [id упражнений], createdAt, updatedAt }.
+   Данные в базе: users/{uid} = { name, email, fav: [id упражнений], birth, height, weight, createdAt, updatedAt }.
    Позже рядом: users/{uid}/presets (пресеты), users/{uid}/log (журнал). Правила базы — firestore.rules. */
 const V = '13.5.1';
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
@@ -113,6 +113,11 @@ window.EXERFLY_ACCOUNT = {
     if (!auth.currentUser) return;
     await U.updateProfile(auth.currentUser, { displayName: name }).catch(() => {});
     await F.setDoc(userRef(auth.currentUser.uid), { name, updatedAt: F.serverTimestamp() }, { merge: true });
+  },
+  /* дата рождения ('ГГГГ-ММ-ДД'), рост (см), вес (кг); пустое поле — null */
+  async setBody(body) {
+    if (!auth.currentUser) return;
+    await F.setDoc(userRef(auth.currentUser.uid), { ...body, updatedAt: F.serverTimestamp() }, { merge: true });
   },
   /* избранное: добавляем/убираем по одному упражнению, чтобы два устройства не перезаписывали друг друга */
   setFav(id, on) {

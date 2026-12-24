@@ -95,3 +95,134 @@ def fix_kettlebell(clip, N, floor=0.002):
     out = [kb_pose(clip, f) for f in range(N)]
     print('  kettlebell: trunk %.1f°, ball bottom %.3f → %.3f' % (hi, low[f0], min(o[2] for o in out)))
     return [(KB, 'show', None), (KB, 'translation', [o[0] for o in out]), (KB, 'rotation', fix_sign([o[1] for o in out]))]
+
+# ---------- мокап-приседания: опорная стопа стоит на полу всей подошвой и не скользит ----------
+def _env(v, wide=5, sig=3.0):
+    """Плавная огибающая сверху по петле: не меньше v ни в одном кадре и без рывков."""
+    v = np.maximum(np.asarray(v, float), 0); n = len(v)-1; u = np.maximum(v[:n], np.r_[v[n], v[1:n]])   # первый и последний кадр петли совпадают
+    m = np.max([np.roll(u, k) for k in range(-wide, wide+1)], 0)
+    g = np.exp(-0.5*(np.arange(-3*wide, 3*wide+1)/sig)**2); g[np.abs(np.arange(-3*wide, 3*wide+1)) > wide] = 0; g /= g.sum()
+    s = sum(w*np.roll(m, k-3*wide) for k, w in enumerate(g)); return np.r_[s, s[0]]
+def _part(R, w):
+    """Доля w поворота R."""
+    q = mat2q(R); q = q if q[3] >= 0 else -q; a = 2*np.arccos(np.clip(q[3], -1, 1)); s = np.sin(a/2)
+    if s < 1e-7: return np.eye(3)
+    return qmat(np.r_[q[:3]/s*np.sin(a*w/2), np.cos(a*w/2)])
+def _yaw(a): c, s = np.cos(a), np.sin(a); return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+R_FOOT = {sd: region(sd+'Foot', sd+'Toe') for sd in ('Left', 'Right')}
+def plant_feet(clip, N, ramp=8, straight=0.995, still=0.006):
+    _writable(clip, N); WS = [rig.world(clip, f) for f in range(N)]; T = {}; old = {}
+    for sd in ('Left', 'Right'):
+        a0, b0 = REST(sd+'Foot')[:3, 3], REST(sd+'ToeBase')[:3, 3]; y0 = np.arctan2(*(b0-a0)[[0, 2]])
+        ball = np.array([W(sd+'ToeBase')[:3, 3] for W in WS]); ank = np.array([W(sd+'Foot')[:3, 3] for W in WS])
+        h = np.array([skin(W, R_FOOT[sd])[:, 1].min() for W in WS]); on = h < 0.022; c0 = np.median(ball[on], 0)
+        on &= np.hypot(*(ball-c0)[:, [0, 2]].T) < 0.05
+        sp = np.r_[ball[-2:-1], ball, ball[1:2]]; on &= np.maximum(np.linalg.norm(sp[1:-1]-sp[:-2], axis=1), np.linalg.norm(sp[2:]-sp[1:-1], axis=1)) < still   # стопа уже остановилась
+        yaw = np.arctan2(ball[:, 0]-ank[:, 0], ball[:, 2]-ank[:, 2]); Y = _yaw(np.median(yaw[on])-y0); c = np.median(ball[on], 0)
+        A = np.array([c[0], b0[1], c[2]])+Y@(a0-b0); Rf, Rt = Y@wrot(REST(sd+'Foot')), Y@wrot(REST(sd+'ToeBase'))
+        idx = np.where(on)[0]; T[sd] = []
+        for f in range(N):
+            d = np.abs(idx-f); d = np.minimum(d, N-1-d); e = idx[np.argmin(d)]; w = max(0, 1-d.min()/ramp); w = w*w*(3-2*w)
+            cf, ct = wrot(WS[f](sd+'Foot')), wrot(WS[f](sd+'ToeBase')); ef, et = wrot(WS[e](sd+'Foot')), wrot(WS[e](sd+'ToeBase'))
+            T[sd].append((ank[f]+w*(A-ank[e]), _part(Rf@ef.T, w)@cf, _part(Rt@et.T, w)@ct, w))
+        old[sd] = [(W(sd+'Leg')[:3, 3]-(W(sd+'UpLeg')[:3, 3]+W(sd+'Foot')[:3, 3])/2) for W in WS]
+        print('  %s foot planted %d/%d frames, lift %.0f mm, slide %.0f mm' % (sd, on.sum(), N, h[on].max()*1000, np.ptp(ball[on], 0)[[0, 2]].max()*1000))
+    drop = np.zeros(N)                                    # если нога не дотягивается до пола — таз чуть ниже
+    for f in range(N):
+        for sd in T:
+            if T[sd][f][3] <= 0: continue
+            h_, k_, a_ = (WS[f](sd+b)[:3, 3] for b in ('UpLeg', 'Leg', 'Foot')); L = (np.linalg.norm(k_-h_)+np.linalg.norm(a_-k_))*straight; t = T[sd][f][0]
+            v = np.sqrt(max(0, L*L-(h_[0]-t[0])**2-(h_[2]-t[2])**2)); drop[f] = max(drop[f], (h_[1]-t[1]-v)*T[sd][f][3])
+    clip['Hips']['translation'][:, 1] -= _env(drop)/S_ROOT
+    for f in range(N):
+        for sd in T:
+            t, Rf, Rt, w = T[sd][f]
+            if w <= 0: continue
+            W = rig.world(clip, f); v = old[sd][f]; fwd = np.array([0, 0, 0.03])
+            bend_to(clip, f, (sd+'UpLeg', sd+'Leg', sd+'Foot'), t, pole=v+fwd); keep_world(clip, f, sd+'Foot', Rf); keep_world(clip, f, sd+'ToeBase', Rt)
+    print('  hips lowered up to %.0f mm' % (drop.max()*1000))
+
+# ---------- присед со штангой над головой: гриф горизонтален, руки прямые, кисть продолжает предплечье ----------
+def fix_overhead(clip, N, ext=12.0, XS=None):
+    bx = np.zeros(N)
+    _writable(clip, N); G = grips(clip, N); half = np.median([np.linalg.norm(g['gl']-g['gr'])/2 for g in G]); C = np.array([(g['gl']+g['gr'])/2 for g in G])
+    n = N-1; k = np.exp(-0.5*(np.arange(-6, 7)/2.5)**2); k /= k.sum()
+    C = np.array([sum(w*C[(f+i-6) % n] for i, w in enumerate(k)) for f in range(n)]+[None][:0]); C = np.r_[C, C[:1]]; sm = np.array([(g['sh'][0]) for g in G]); sm = np.array([sum(w*sm[(f+i-6) % n] for i, w in enumerate(k)) for f in range(n)]); C[:, 0] = np.r_[sm, sm[:1]]   # гриф по центру плеч
+    if XS is None: print('  overhead: shoulders sway %.0f mm' % (np.ptp(sm)*1000))
+    t = []; X = np.array([1.0, 0, 0])
+    for f in range(N):
+        off = {}
+        for it in range(6):                               # кисть зависит от предплечья — несколько приближений
+            W = rig.world(clip, f)
+            for sd, sg in (('Left', 1), ('Right', -1)):
+                S, E, H = (W(sd+b)[:3, 3] for b in ('Arm', 'ForeArm', 'Hand')); l = _nz(H-E)
+                h0 = _nz(REST(sd+'HandIndex1')[:3, 3]-REST(sd+'Hand')[:3, 3]); A = AXL if sd == 'Left' else AXR
+                x0 = wrot(REST(sd+'Hand'))[:, A[0]]*A[1]; x0 = _nz(x0-np.dot(x0, h0)*h0); p0 = PALM[sd]; s0 = np.sign(np.dot(np.cross(h0, x0), p0))
+                up = _nz([0, l[1], l[2]]); up = rax(-ext)@up               # ладонь чуть назад, гриф над запястьем
+                x1 = X*s0*np.sign(np.dot(np.cross(up, X), [0, 0.3, 1.0]))  # ладони вперёд-вверх
+                F0 = np.stack([h0, x0, np.cross(h0, x0)], 1); F1 = np.stack([up, x1, np.cross(up, x1)], 1); Rh = F1@F0.T@wrot(REST(sd+'Hand'))
+                keep_world(clip, f, sd+'Hand', Rh); W1 = rig.world(clip, f)
+                off[sd] = np.mean([W1(sd+'Hand'+q)[:3, 3] for q in GRIP], 0)-W1(sd+'Hand')[:3, 3]
+                L = np.linalg.norm(E-S)+np.linalg.norm(H-E); q = np.array([C[f, 0]+sg*half, 0, C[f, 2]])-off[sd]-S
+                off[sd+'f'] = lambda x, S=S, o=off[sd], L=L, sg=sg: S[1]+o[1]+np.sqrt(max(0, (L*0.9985)**2-(x+sg*half-o[0]-S[0])**2-(C[f, 2]-o[2]-S[2])**2))
+            lo, hi = C[f, 0]-0.12, C[f, 0]+0.12
+            for _ in range(30):                                            # обе руки одинаково прямые
+                m = (lo+hi)/2
+                if off['Leftf'](m) > off['Rightf'](m): lo = m
+                else: hi = m
+            bx[f] = (lo+hi)/2 if XS is None else XS[f]; y = min(off['Leftf'](bx[f]), off['Rightf'](bx[f]))                           # руки прямые, гриф на одной высоте
+            for sd, sg in (('Left', 1), ('Right', -1)):
+                W = rig.world(clip, f); Rh = wrot(W(sd+'Hand'))
+                bend_to(clip, f, (sd+'Arm', sd+'ForeArm', sd+'Hand'), np.array([bx[f]+sg*half, y, C[f, 2]])-off[sd], pole=(sg*1.0, -0.3, -0.6)); keep_world(clip, f, sd+'Hand', Rh)
+        for sd in ('Left', 'Right'):                                       # поворот кисти делят предплечье и запястье
+            W = rig.world(clip, f); l = _nz(W(sd+'Hand')[:3, 3]-W(sd+'ForeArm')[:3, 3]); Rh = wrot(W(sd+'Hand'))
+            nat = wrot(W(sd+'ForeArm'))@wrot(REST(sd+'ForeArm')).T@wrot(REST(sd+'Hand')); q = mat2q(Rh@nat.T); q = q if q[3] >= 0 else -q
+            a = 2*np.arctan2(np.dot(q[:3], l), q[3]); a = (a+np.pi) % (2*np.pi)-np.pi
+            set_world_delta(clip, f, sd+'ForeArm', qmat(np.r_[l*np.sin(a*0.3), np.cos(a*0.3)]), W); keep_world(clip, f, sd+'Hand', Rh)
+            if f == 0: print('  overhead %s: forearm twist %.0f°' % (sd, np.degrees(a)))
+        t.append([bx[f], y, C[f, 2]])
+    if XS is None:                                                 # второй проход: сглаженное положение грифа по X
+        xs = np.array([sum(w*bx[(f+i-6) % n] for i, w in enumerate(k)) for f in range(n)]); print('  overhead: bar x', (xs[::8]*1000).round(0)); return fix_overhead(clip, N, ext, np.r_[xs, xs[:1]])
+    ang = [np.degrees(np.arccos(np.clip(np.dot(_nz(W(a+'Arm')[:3, 3]-W(a+'ForeArm')[:3, 3]), _nz(W(a+'Hand')[:3, 3]-W(a+'ForeArm')[:3, 3])), -1, 1))) for f in range(0, N, 4) for W in [rig.world(clip, f)] for a in ('Left', 'Right')]; print('  overhead elbows', np.round(ang).astype(int).tolist())
+    g = grips(clip, N); e = max(np.linalg.norm(np.cross((q['gl']+q['gr'])/2-np.array(p), X)) for q, p in zip(g, t)); print('  overhead: bar off fists %.1f mm, half grip %.2f' % (e*1000, half))
+    return [(BAR, 'show', None), (BAR, 'translation', t), (BAR, 'rotation', [look(-X)]*N)]
+
+# ---------- кисти и гантели не входят в бёдра ----------
+from scipy.spatial import cKDTree
+SK_NR = np.concatenate([_rd(p.attributes.NORMAL) for p in _ps]).astype(float); R_THIGH = region('UpLeg', 'Leg', 'Hips'); R_HAND = {sd: region(sd+'Hand') for sd in ('Left', 'Right')}
+_a = np.arange(0, 360, 30)*np.pi/180
+DB_PTS = np.array([[x, 0.048*np.cos(a), 0.048*np.sin(a)] for x in (-0.145, -0.11, -0.075, 0.075, 0.11, 0.145) for a in _a]+[[x, 0.015*np.cos(a), 0.015*np.sin(a)] for x in (-0.05, 0, 0.05) for a in _a])
+def skin_n(W, sel):
+    A = np.stack([W(n) for n in SK_N])@SK_IBM; n = np.einsum('nk,nkij,nj->ni', SK_W[sel], A[SK_J[sel]][:, :, :3, :3], SK_NR[sel]); return skin(W, sel), n/np.linalg.norm(n, axis=1, keepdims=True)
+def inside(tree, n, q):
+    """Насколько точки q входят в тело (м); < 0 — зазор."""
+    d, i = tree.query(q, distance_upper_bound=0.15); ok = np.isfinite(d); i = i[ok]
+    return np.einsum('ij,ij->i', tree.data[i]-q[ok], n[i]).max() if ok.any() else -0.15
+def outside_x(V, q, sg, tol=0.012):
+    """На сколько сдвинуть точки q вбок (по X), чтобы они вышли за поверхность тела на своей высоте."""
+    V = V[V[:, 0]*sg > 0]; t = cKDTree(V[:, 1:]); m = -1.0
+    for p, ids in zip(q, t.query_ball_point(q[:, 1:], tol)):
+        if ids: m = max(m, (V[ids, 0]*sg).max()-p[0]*sg)
+    return m
+def clear_hands(clip, N, dumbbells=False, gap=0.005, iters=7):
+    """Отвести руки в стороны ровно настолько, чтобы кисть (и гантель) не входили в бедро."""
+    _writable(clip, N); need = {sd: np.zeros(N) for sd in ('Left', 'Right')}; base = [rig.world(clip, f) for f in range(N)]; first = {}
+    B = [skin_n(W, R_THIGH) for W in base]; B = [(cKDTree(P), n) for P, n in B]      # ноги от рук не зависят
+    H0 = {sd: [W(sd+'Hand')[:3, 3].copy() for W in base] for sd in need}
+    for it in range(iters):
+        worst = 0
+        G = grips(clip, N) if dumbbells else None
+        for sd, sg in (('Left', 1), ('Right', -1)):
+            r = np.zeros(N)
+            for f in range(N):
+                W = rig.world(clip, f); q = skin(W, R_HAND[sd])
+                if dumbbells: g = G[f]; k = sd[0].lower(); q = np.r_[q, DB_PTS@qmat(look(g['a'+k])).T+g['g'+k]]
+                r[f] = inside(*B[f], q)+gap
+                if r[f] > 0: r[f] = np.clip(outside_x(B[f][0].data, q, sg)+gap, 0, r[f])      # не дальше, чем нужно вбок
+            if it == 0: first[sd] = r.max()-gap
+            worst = max(worst, r.max()-0.0); need[sd] = need[sd]+np.maximum(r, 0)*1.1
+            push = _env(need[sd], 6, 3.5)
+            for f in range(N):
+                if push[f] > 1e-4: bend_to(clip, f, (sd+'Arm', sd+'ForeArm', sd+'Hand'), H0[sd][f]+np.array([sg*push[f], 0, 0]))
+        if worst < 1e-3: break
+    print('  hands: were %.0f / %.0f mm inside, moved out %.0f / %.0f mm, iterations %d' % (first['Left']*1000, first['Right']*1000, _env(need['Left']).max()*1000, _env(need['Right']).max()*1000, it+1))

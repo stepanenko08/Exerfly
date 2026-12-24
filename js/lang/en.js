@@ -29,7 +29,7 @@ EXERFLY.LANG.en = {
       back: 'Back to sign in', guestNote: 'Without an account, favorites are stored only in this browser.', loading: 'Connecting…', failed: 'Couldn’t connect to your account. Check your internet and reload the page.',
       retry: 'Reload page', hello: 'Hi, {name}!', helloNoName: 'Hi!', profile: 'Profile',
       save: 'Save', saved: 'Saved', viaGoogle: 'Signed in with Google', favCount: 'Exercises in favorites',
-      openFav: 'Open favorites', soon: 'Workout presets and a training log are coming here soon.', cardsTitle: 'Exercise cards', cardsPhoto: 'Photos', cardsVideo: 'Videos', cardsHint: 'With photos the catalog loads faster and uses less data. Applies to this device only.',
+      openFav: 'Open favorites', soon: 'Workout presets and a training log are coming here soon.', bodyTitle: 'My details', birth: 'Date of birth', height: 'Height, cm', weight: 'Weight, kg', bodyHint: 'Other users can’t see this.', cardsTitle: 'Exercise cards', cardsPhoto: 'Photos', cardsVideo: 'Videos', cardsHint: 'With photos the catalog loads faster and uses less data. Applies to this device only.',
       signOut: 'Sign out', outAsk: 'Sign out of your account?', outNo: 'Cancel', signedOut: 'Signed out',
       signedIn: 'Signed in', saveErr: 'Couldn’t save. Check your internet.', busy: 'Please wait…', show: 'Show password',
       hide: 'Hide password', errInvalid: 'Wrong email or password.', errExists: 'An account with this email already exists — try signing in.', errWeak: 'Password is too short — at least 6 characters.',

@@ -150,7 +150,7 @@ def lerp(a, b, t):
     return tuple(np.asarray(a, float)+(np.asarray(b, float)-np.asarray(a, float))*t)
 
 HOLD = 0.1                                                  # макс. длительность паузы между фазами, с
-def animate(name, keys, props_fn=None, hand=None, grip=False, fn=None, live=True):
+def animate(name, keys, props_fn=None, hand=None, grip=False, fn=None, live=True, clear=None):
     """keys: [(время, {параметры})]; недостающие параметры наследуются от предыдущего ключа.
     Последний ключ должен совпадать с первым (петля)."""
     full = []; cur = {}
@@ -186,6 +186,7 @@ def animate(name, keys, props_fn=None, hand=None, grip=False, fn=None, live=True
     for b in frames[0]:
         clip[b] = {k: np.concatenate([fr[b][k] for fr in frames]) for k in frames[0][b]}
     curl(clip, N, hand or FIST)
+    if clear: clear_hands(clip, N, dumbbells=clear == 'dumbbells')   # кисти и гантели не входят в бёдра (contact.py)
     props = props_fn(clip, N) if props_fn else []
     write(name, clip, N, props)
     if WARN: print('   ! reach exceeded', {k: (sum(1 for w in WARN if w[0] == k), max([w[1] for w in WARN if w[0] == k], default=0)) for k in ('leg', 'arm')})
