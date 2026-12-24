@@ -145,7 +145,7 @@ window.EXERFLY_PROGRAMS = function (C) {
     const [a, b] = muscles(p.items);
     return `<li><a class="p-card" href="#program/${esc(p.id)}">
       <div class="p-card-txt"><h3>${esc(p.name)}</h3>${p.desc ? `<p>${esc(p.desc)}</p>` : ''}
-        <div class="p-card-foot"><span>${esc(meta(p.items))}</span>${p.level ? levelHTML(p.level) : ''}</div></div>
+        <div class="p-card-foot"><span class="p-cnt">${p.items.length} ${esc(plural(p.items.length, T().count))}</span><span>${esc(fill(P().approx, { n: minutes(p.items) }))}</span>${p.level ? levelHTML(p.level) : ''}</div></div>
       <div class="p-map">${bodyMap(a, b, { labels: false })}</div><i class="p-ring" aria-hidden="true"></i></a></li>`;
   }
   function planCard(p) {
