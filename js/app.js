@@ -584,9 +584,27 @@
   /* прогрев: видео карточек, до которых меньше экрана, скачиваются заранее и ждут в памяти (на любом числе карточек в ряду) */
   const vidReady = new Map(), vidNear = new Set();
   let vidWarmIO = null;
+  /* компьютер и ноутбук: при быстрой прокрутке видео не скачиваются и не играют — всё включается, когда прокрутка замедлится.
+     «Быстро» = больше 250 px за 150 мс (один щелчок колёсика мыши — около 100 px). На телефоне и планшете не действует. */
+  const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
+  let fastScroll = false, fastTimer = 0, scrollLog = [];
+  addEventListener('scroll', () => {
+    if (!finePointer.matches) return;
+    const now = performance.now(), y = window.scrollY;
+    scrollLog.push([now, y]);
+    while (now - scrollLog[0][0] > 150) scrollLog.shift();
+    if (Math.abs(y - scrollLog[0][1]) <= 250) return;
+    if (!fastScroll) { fastScroll = true; document.querySelectorAll('.card-vid').forEach(v => { if (v._on) v.pause(); }); }
+    clearTimeout(fastTimer);
+    fastTimer = setTimeout(() => {
+      fastScroll = false; scrollLog = [];
+      vidNear.forEach(vidWarm);
+      document.querySelectorAll('.card-vid').forEach(v => { if (v._on && !v._failed) vidPlay(v.previousElementSibling, v); });
+    }, 180);
+  }, { passive: true });
   function vidWarm(v) {
     const path = vidSrc(v);
-    if (vidReady.has(path) || !window.fetch) return;
+    if (fastScroll || vidReady.has(path) || !window.fetch) return;
     vidReady.set(path, '');
     fetch(path).then(r => r.ok ? r.blob() : Promise.reject()).then(b => vidReady.set(path, URL.createObjectURL(b))).catch(() => vidReady.delete(path));
   }
@@ -595,6 +613,7 @@
   function vidPlay(img, v) {
     v._on = true; v.muted = true; v.defaultMuted = true; v.playsInline = true;
     if (v._failed) { playAnim(img, true); return; }
+    if (fastScroll) return;
     const path = vidSrc(v);
     if (v._path !== path || !v.getAttribute('src')) { v._path = path; v.src = vidReady.get(path) || path; }
     const p = v.play();
