@@ -16,20 +16,25 @@ print('  fist offset %.3f, straight reach to fist %.3f' % (FIST_D, REACH)); WARN
 STAND = dict(hips=(0, RP['Hips'][1], 0), pelvis=(0, 0, 0), spine=(0, 0, 0), neck=0, head=0, toe=8)
 FL, FR = (0.11, 0.06), (-0.11, 0.06)
 
+def body_W(P):
+    n = len(WARN); c, _ = solve({k: v for k, v in P.items() if not k.startswith(('hand', 'grip'))}); del WARN[n:]
+    return rig.world(c, 0)
+
 # ---------------- становая тяга ----------------
+DL_TOPB = 0.0
 DL_GRIP = 0.25                        # половина ширины хвата
 PLATE_R = 0.225
 DL_FEET = dict(footL=(0.13, 0.17), footR=(-0.13, 0.17), toe=10)
 DL_BAR_Z = 0.11                       # гриф над серединой стопы
-def dl_pose(s, th, P=None):
+def dl_pose(s, th, P=None, back=0.0):
     P = dict(P or {}); P['s'] = s
     P.update(pelvis=(th*0.85, 0, 0), spine=(th*0.15+3*(1-s), 0, 0), neck=-th*0.3, head=-th*0.25, kneeout=6, **DL_FEET)
     rel = mid_shoulder_rel(P)
     hang = REACH*0.99
     dx = DL_GRIP-abs(RP['LeftArm'][0])
-    dz = 0.05-0.17*s**1.6                                     # внизу плечи чуть впереди грифа, вверху — гриф у бёдер
+    dz = 0.05-0.17*s**1.6-back                                     # внизу плечи чуть впереди грифа, вверху — гриф у бёдер
     sh_stand = mid_shoulder_rel({**STAND, **DL_FEET})+np.array(STAND['hips'])
-    top = sh_stand[1]-np.sqrt(hang**2-dx**2-0.12**2)
+    top = sh_stand[1]-np.sqrt(hang**2-dx**2-(0.12+DL_TOPB)**2)   # DL_TOPB — отвод корпуса вверху, чтобы колени выпрямлялись
     by = PLATE_R+(top-PLATE_R)*s
     bar = np.array([0, by, DL_BAR_Z])
     sh = np.array([0, by+np.sqrt(hang**2-dx**2-dz**2), DL_BAR_Z+dz])
@@ -68,9 +73,18 @@ need = np.maximum.accumulate(need[::-1])[::-1]+1.0           # монотонн�
 need = np.convolve(np.r_[need[0], need, need[-1]], [1/3, 1/3, 1/3], 'valid')
 print('  deadlift trunk angle by height:', need[::5].round(1))
 WARN.clear()
+# гриф не проходит сквозь бёдра: по коже считаем, сколько не хватает, и отводим корпус назад (гриф идёт вертикально)
+def dl_touch(s, back):
+    P, bar = dl_pose(s, float(np.interp(s, DL_S, need)) if s < 1 else 0.0, back=back)
+    V = skin(body_W(P), R_LEGS | R_TRUNK); return touch(V, bar, (0, 0, 1), 0.30)
+DL_BACK = np.zeros(len(DL_S))
+for _ in range(6):
+    DL_BACK = np.maximum(0, DL_BACK+[dl_touch(s_, b_) for s_, b_ in zip(DL_S, DL_BACK)]); DL_TOPB = DL_BACK[-1]
+DL_BACK = np.maximum(DL_BACK, np.convolve(np.pad(DL_BACK, 2, 'edge'), np.ones(5)/5, 'valid'))
+print('  deadlift body back by height:', DL_BACK[::5].round(3)); WARN.clear()
 def deadlift_fn(P):
     s = P['s']; th = float(np.interp(s, DL_S, need)) if s < 1 else 0.0
-    P, _ = dl_pose(s, th, P)
+    P, _ = dl_pose(s, th, P, back=float(np.interp(s, DL_S, DL_BACK)))
     return P
 
 animate('deadlift', [(0, dict(s=1)), (0.4, dict(s=1)), (1.7, dict(s=0)), (2.0, dict(s=0)), (3.1, dict(s=1)), (3.4, dict(s=1))],
@@ -273,9 +287,6 @@ def hang_grip(P, half, side):
     dx = half-abs(S[0]); dy = np.sqrt(max(1e-6, (REACH*0.985)**2-dx**2))
     return np.array([sg*half, S[1]-dy, S[2]])
 
-def body_W(P):
-    n = len(WARN); c, _ = solve({k: v for k, v in P.items() if not k.startswith(('hand', 'grip'))}); del WARN[n:]
-    return rig.world(c, 0)
 def clear_bar(P, bar, side_legs=('Left', 'Right'), clr=0.085):
     """Сдвигает гриф вперёд (по +Z), пока он не отойдёт от бёдер/колен на clr (в плоскости YZ)."""
     W = body_W(P); yz = lambda v: np.array([v[1], v[2]])
@@ -565,10 +576,17 @@ _P = ht_body(1.0); _W = body_W(_P); _hj = _W('LeftUpLeg')[:3, 3]; _la = LIMB[('L
 _knee_z = _hj[2]+_la*0.97
 HT_FEET = (0.19, _knee_z+0.10)
 print('  hip thrust: hips top', np.round(_P['hips'], 3), 'feet z %.2f' % HT_FEET[1])
+# гриф лежит в тазобедренном сгибе: подводим его к коже по биссектрисе между животом и бедром
+def ht_crease(s):
+    P = ht_body(s, HT_FEET); W = body_W(P); hj = (W('LeftUpLeg')[:3, 3]+W('RightUpLeg')[:3, 3])/2; kn = (W('LeftLeg')[:3, 3]+W('RightLeg')[:3, 3])/2
+    u = nz((W('Spine1')[:3, 3]-hj)*[0, 1, 1]); l = nz((kn-hj)*[0, 1, 1]); nu = np.cross([1, 0, 0], u); nl = np.cross(l, [1, 0, 0])
+    d = nz(nu+nl); d = d if d[1] > 0 else -d
+    return hj+d*touch(skin(W, R_LEGS | R_TRUNK), hj*[0, 1, 1], d, 0.30)-np.array(P['hips'])
+HT_S = np.linspace(0, 1, 17); HT_BAR = np.array([ht_crease(s_) for s_ in HT_S])
+print('  hip thrust bar rel. hips:', HT_BAR[::8].round(3).tolist())
 def ht_fn(P):
-    s = P['s']; P.update(ht_body(s, HT_FEET))
-    Rp = euler(*P['pelvis']); H = np.array(P['hips'])
-    bar = H+Rp@np.array([0, -0.07, 0.205+0.035*(1-s)])                       # гриф лежит в тазобедренном сгибе
+    s = P['s']; P.update(ht_body(s, HT_FEET)); H = np.array(P['hips'])
+    bar = H+np.array([0, np.interp(s, HT_S, HT_BAR[:, 1]), np.interp(s, HT_S, HT_BAR[:, 2])])
     P['_bar'] = bar
     for k, sg in (('L', 1), ('R', -1)):
         P['grip'+k] = bar+np.array([sg*0.34, 0, 0])

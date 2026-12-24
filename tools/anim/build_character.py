@@ -372,6 +372,7 @@ def barbell_props(G, drop=0.0):
 
 FIST, RELAX, FLAT = (70, 85, 55), (15, 20, 10), (5, 5, 5)
 import os
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'contact.py')).read())
 PROC_ONLY = bool(os.environ.get('PROC_ONLY'))
 for name, hand in ([] if PROC_ONLY else (('pushup', FLAT), ('squat', RELAX), ('squat_arms_forward', RELAX))):
     clip, N = old_clip(name); curl(clip, N, hand); level(clip, N); write(name, clip, N, [])
@@ -387,14 +388,16 @@ if not PROC_ONLY:
     dst.nodes[PULL].translation = [0.0, float(gm[1]-BY), float(gm[2])]
     write('pullup', clip, N, [(PULL, 'show', None)])
 
-    CLIPS = __import__('json').loads(open('clips.json').read())
+    CLIPS = [c for c in __import__('json').loads(open('clips.json').read()) if c['name'] in os.environ.get('ONLY', c['name']).split(',')]
     for c in CLIPS:
         clip, N = load(c['file'], c.get('from', 0), c.get('to'), c.get('pingpong', False))
         curl(clip, N, FIST if c['prop'] in ('barbell', 'dumbbells', 'kettlebell') else FLAT if c['name'] == 'plank' else RELAX)
         level(clip, N, shoulders=c.get('symmetric', True))
         G = grips(clip, N) if c['prop'] != 'none' and c['prop'] != 'treadmill' else None
         props = []
-        if c['prop'] == 'barbell': props = barbell_props(G, c.get('drop', 0))
+        if c['name'] == 'back_squat': props = fix_back_squat(clip, N)               # гриф на трапециях (contact.py)
+        elif c['name'] == 'kettlebell_deadlift': props = fix_kettlebell(clip, N)    # гиря стоит на полу
+        elif c['prop'] == 'barbell': props = barbell_props(G, c.get('drop', 0))
         elif c['prop'] == 'dumbbells':
             for node, side in ((DB[0], 'l'), (DB[1], 'r')):
                 t = [g['g'+side] for g in G]; r = fix_sign([look(g['a'+side]) for g in G])
