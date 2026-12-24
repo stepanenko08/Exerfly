@@ -15,7 +15,7 @@ EXERFLY.LANG.en = {
     muscles: 'Muscles', primary: 'Primary', secondary: 'Secondary', equipLevel: 'Equipment and level',
     technique: 'Technique', mistakes: 'Common mistakes', drag: 'Drag to rotate', no3d: 'A 3D animation for this exercise is coming later',
     perSide: 'per side', max: 'to failure', sec: 's', min: 'min',
-    variants: { classic: 'Classic', armsForward: 'Arms forward', overhand: 'Overhand grip' },
+    variants: { classic: 'Classic', armsForward: 'Arms forward', overhand: 'Overhand grip', withDumbbells: 'Dumbbells', noDumbbells: 'Bodyweight' },
     footer: 'Recommendations are approximate, pick a weight that suits you.', skip: 'Skip to content', mainNav: 'Main menu', homeLabel: 'Exerfly – home', metaDesc: 'Exerfly — an exercise library with 3D animations, technique and a map of the muscles worked.', clearSearch: 'Clear search', variant: 'Exercise variant', breadcrumbs: 'Breadcrumbs',
     play: 'Play', pause: 'Pause', speed: 'Speed', glow: 'Highlight muscles', phase: 'Movement phase', inhale: 'inhale', exhale: 'exhale', breatheSteady: 'breathe evenly', breath: 'Breathing',
     view: 'View', views: { auto: 'Overview', front: 'Front', side: 'Side', back: 'Back' },

@@ -15,7 +15,7 @@ EXERFLY.LANG.es = {
     muscles: 'Músculos', primary: 'Principales', secondary: 'Secundarios', equipLevel: 'Equipamiento y nivel',
     technique: 'Técnica', mistakes: 'Errores comunes', drag: 'Arrastra para girar', no3d: 'La animación 3D de este ejercicio llegará más adelante',
     perSide: 'por lado', max: 'al fallo', sec: 's', min: 'min',
-    variants: { classic: 'Clásico', armsForward: 'Brazos al frente', overhand: 'Agarre prono' },
+    variants: { classic: 'Clásico', armsForward: 'Brazos al frente', overhand: 'Agarre prono', withDumbbells: 'Mancuernas', noDumbbells: 'Sin peso' },
     footer: 'Las recomendaciones son orientativas, elige el peso que te convenga.', skip: 'Saltar al contenido', mainNav: 'Menú principal', homeLabel: 'Exerfly – inicio', metaDesc: 'Exerfly: catálogo de ejercicios con animaciones 3D, técnica y mapa de los músculos trabajados.', clearSearch: 'Borrar búsqueda', variant: 'Variante del ejercicio', breadcrumbs: 'Ruta de navegación',
     play: 'Reproducir', pause: 'Pausa', speed: 'Velocidad', glow: 'Resaltar músculos', phase: 'Fase del movimiento', inhale: 'inhala', exhale: 'exhala', breatheSteady: 'respira de forma regular', breath: 'Respiración',
     view: 'Vista', views: { auto: 'General', front: 'Frente', side: 'Lado', back: 'Detrás' },

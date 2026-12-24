@@ -15,7 +15,7 @@ EXERFLY.LANG.ru = {
     muscles: 'Мышцы', primary: 'Основные', secondary: 'Вспомогательные', equipLevel: 'Оборудование и уровень',
     technique: 'Техника', mistakes: 'Частые ошибки', drag: 'Потяни, чтобы повернуть', no3d: '3D-анимация для этого упражнения появится позже',
     perSide: 'на сторону', max: 'до отказа', sec: 'с', min: 'мин',
-    variants: { classic: 'Классика', armsForward: 'Руки вперёд', overhand: 'Прямой хват' },
+    variants: { classic: 'Классика', armsForward: 'Руки вперёд', overhand: 'Прямой хват', withDumbbells: 'С гантелями', noDumbbells: 'Без гантелей' },
     footer: 'Рекомендации ориентировочные, подбирай вес под себя.', skip: 'Перейти к содержимому', mainNav: 'Главное меню', homeLabel: 'Exerfly – главная', metaDesc: 'Exerfly — каталог упражнений с 3D-анимациями, техникой и картой задействованных мышц.', clearSearch: 'Очистить поиск', variant: 'Вариант упражнения', breadcrumbs: 'Навигация',
     play: 'Воспроизвести', pause: 'Пауза', speed: 'Скорость', glow: 'Подсветить мышцы', phase: 'Фаза движения', inhale: 'вдох', exhale: 'выдох', breatheSteady: 'дышите ровно', breath: 'Дыхание',
     view: 'Ракурс', views: { auto: 'Обзор', front: 'Спереди', side: 'Сбоку', back: 'Сзади' },

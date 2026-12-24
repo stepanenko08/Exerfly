@@ -68,7 +68,7 @@ y=lambda j:lambda f:f[j][1]
 def dist(a,b): return lambda f: float(np.linalg.norm(np.subtract(f[a],f[b])))
 SIG={ # сигнал растёт = фаза усилия (выдох)
  'pushup':y('Spine2'),'squat':y('Hips'),'squat_arms_forward':y('Hips'),'back_squat':y('Hips'),'overhead_squat':y('Hips'),
- 'pistol_squat':y('Hips'),'bulgarian_split_squat':y('Hips'),'lunge':y('Hips'),'deadlift':y('Head'),'romanian_deadlift':y('Head'),
+ 'pistol_squat':y('Hips'),'bulgarian_split_squat':y('Hips'),'lunge':y('Hips'),'lunge_bodyweight':y('Hips'),'deadlift':y('Head'),'romanian_deadlift':y('Head'),
  'kettlebell_deadlift':y('Head'),'bench_press':lambda f:(f['LeftHand'][1]+f['RightHand'][1])/2,
  'incline_dumbbell_press':lambda f:(f['LeftHand'][1]+f['RightHand'][1])/2,'pullup':y('Hips'),
  'lat_pulldown':lambda f:-(f['LeftHand'][1]+f['RightHand'][1])/2,'barbell_row':lambda f:(f['LeftHand'][1]+f['RightHand'][1])/2,

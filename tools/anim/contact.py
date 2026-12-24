@@ -218,6 +218,7 @@ def outside_x(V, q, sg, tol=0.012):
     return m
 _h6 = np.radians(np.arange(6)*60+30)
 BDB_PTS = np.array([[x, r*np.cos(a), r*np.sin(a)] for x in (-0.166, -0.118, -0.070, 0.070, 0.118, 0.166) for r in (0.082, 0.071) for a in np.r_[_h6, _h6+np.radians(30)]])
+MDB_PTS = np.array([[x, r*np.cos(a), r*np.sin(a)] for x in (-0.147, -0.107, -0.067, 0.067, 0.107, 0.147) for r in (0.064, 0.055) for a in np.r_[_h6, _h6+np.radians(30)]])
 def clear_hands(clip, N, dumbbells=False, gap=0.005, iters=7, pts=None):
     """Отвести руки в стороны ровно настолько, чтобы кисть (и гантель) не входили в бедро."""
     _writable(clip, N); need = {sd: np.zeros(N) for sd in ('Left', 'Right')}; base = [rig.world(clip, f) for f in range(N)]; first = {}
@@ -240,6 +241,32 @@ def clear_hands(clip, N, dumbbells=False, gap=0.005, iters=7, pts=None):
                 if push[f] > 1e-4: bend_to(clip, f, (sd+'Arm', sd+'ForeArm', sd+'Hand'), H0[sd][f]+np.array([sg*push[f], 0, 0]))
         if worst < 1e-3: break
     print('  hands: were %.0f / %.0f mm inside, moved out %.0f / %.0f mm, iterations %d' % (first['Left']*1000, first['Right']*1000, _env(need['Left']).max()*1000, _env(need['Right']).max()*1000, it+1))
+
+# ---------- руки на поясе ----------
+def hands_on_hips(clip, N, up=0.085, fwd=0.012):
+    """Ладони лежат на талии (по коже), пальцы вперёд, большой палец назад-вверх; кисти едут вместе с тазом, локти в стороны."""
+    _writable(clip, N); W0 = rig.world(clip, 0); H0 = W0('Hips'); hR = wrot(H0); hp = H0[:3, 3]; loc = {}
+    P0, n0 = skin_n(W0, R_TRUNK); tr = cKDTree(P0)
+    for sd, sg in (('Left', 1), ('Right', -1)):
+        d = _nz([-sg*0.16, -0.40, 0.85]); n = _nz([-sg*1.0, -0.10, -0.08]); n = _nz(n-np.dot(n, d)*d)
+        ld, lp = (np.array(HANDS[sd][q]) for q in ('dir', 'palm')); lp = _nz(lp-np.dot(lp, ld)*ld)
+        R = np.stack([d, n, np.cross(d, n)], 1)@np.stack([ld, lp, np.cross(ld, lp)], 1).T
+        keep_world(clip, 0, sd+'Hand', R); W = rig.world(clip, 0); q = skin(W, R_HAND[sd])-W(sd+'Hand')[:3, 3]; mid = q.mean(0)
+        x = 0.34
+        while x > 0.05:                                              # подводим ладонь сбоку до касания
+            w = np.array([sg*x, hp[1]+up, hp[2]+fwd])-mid*[0, 1, 1]
+            if inside(tr, n0, q+w) > 0.009: break
+            x -= 0.002
+        loc[sd] = (hR.T@(w-hp), hR.T@R); print('  hands on hips', sd, 'wrist x %.3f' % x)
+    for f in range(N):
+        W = rig.world(clip, f); Hr = wrot(W('Hips')); h = W('Hips')[:3, 3]
+        for sd, sg in (('Left', 1), ('Right', -1)):
+            bend_to(clip, f, (sd+'Arm', sd+'ForeArm', sd+'Hand'), h+Hr@loc[sd][0], pole=Hr@np.array([sg*1.0, -0.15, -0.55])); Rh = Hr@loc[sd][1]
+            W = rig.world(clip, f); l = _nz(W(sd+'Hand')[:3, 3]-W(sd+'ForeArm')[:3, 3])
+            nat = wrot(W(sd+'ForeArm'))@wrot(REST(sd+'ForeArm')).T@wrot(REST(sd+'Hand')); q = mat2q(Rh@nat.T); q = q if q[3] >= 0 else -q
+            a = 2*np.arctan2(np.dot(q[:3], l), q[3]); a = (a+np.pi) % (2*np.pi)-np.pi
+            set_world_delta(clip, f, sd+'ForeArm', qmat(np.r_[l*np.sin(a*0.3), np.cos(a*0.3)]), W); keep_world(clip, f, sd+'Hand', Rh)
+            if f == 0: print('   twist %.0f' % np.degrees(a))
 
 # ---------- кисть ровно поперёк грифа (клипы из записи движения) ----------
 def align_hands(clip, N, ax=None):

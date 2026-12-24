@@ -15,7 +15,7 @@ EXERFLY.LANG.sk = {
     muscles: 'Svaly', primary: 'Hlavné', secondary: 'Pomocné', equipLevel: 'Vybavenie a úroveň',
     technique: 'Technika', mistakes: 'Časté chyby', drag: 'Ťahaj pre otočenie', no3d: '3D animácia k tomuto cviku pribudne neskôr',
     perSide: 'na stranu', max: 'do zlyhania', sec: 's', min: 'min',
-    variants: { classic: 'Klasika', armsForward: 'Ruky vpred', overhand: 'Nadhmat' },
+    variants: { classic: 'Klasika', armsForward: 'Ruky vpred', overhand: 'Nadhmat', withDumbbells: 'Jednoručky', noDumbbells: 'Bez záťaže' },
     footer: 'Odporúčania sú orientačné, váhu si prispôsob sebe.', skip: 'Preskočiť na obsah', mainNav: 'Hlavné menu', homeLabel: 'Exerfly – domov', metaDesc: 'Exerfly — katalóg cvikov s 3D animáciami, technikou a mapou zapojených svalov.', clearSearch: 'Vymazať hľadanie', variant: 'Variant cviku', breadcrumbs: 'Navigácia',
     play: 'Prehrať', pause: 'Pozastaviť', speed: 'Rýchlosť', glow: 'Zvýrazniť svaly', phase: 'Fáza pohybu', inhale: 'nádych', exhale: 'výdych', breatheSteady: 'dýchajte plynulo', breath: 'Dýchanie',
     view: 'Pohľad', views: { auto: 'Prehľad', front: 'Spredu', side: 'Zboku', back: 'Zozadu' },

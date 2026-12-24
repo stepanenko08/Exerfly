@@ -128,6 +128,11 @@ for sg in (-1, 1):
     hex_head(bh, *sorted((sg*BDB_X0, sg*BDB_X1)), BDB_R); bd.cyl([sg*(BDB_X0-0.003), 0, 0], [1, 0, 0], 0.027, 0.010)
     br.cyl([sg*(BDB_X1+0.0006), 0, 0], [1, 0, 0], 0.040, 0.0016, seg=40)
 BDB = [add_node(n, add_mesh([(mid['Chrome'], bd), (M_RUBBER, bh), (M_FRAME, br)])) for n in ('DumbbellBigL', 'DumbbellBigR')]
+# средние — выпады
+MDB_R, MDB_X0, MDB_X1 = 0.064, 0.064, 0.150
+md_, mh_ = Geo(), Geo(); md_.cyl([0, 0, 0], [1, 0, 0], 0.0155, 0.14)
+for sg in (-1, 1): hex_head(mh_, *sorted((sg*MDB_X0, sg*MDB_X1)), MDB_R, 0.007); md_.cyl([sg*(MDB_X0-0.003), 0, 0], [1, 0, 0], 0.024, 0.008)
+MDB = [add_node(n, add_mesh([(mid['Chrome'], md_), (M_RUBBER, mh_)])) for n in ('DumbbellMidL', 'DumbbellMidR')]
 
 # гиря: центр ручки = хват, тело ниже по -Y; ручка — дужка, плавно входящая в шар
 KB_R, KB_D = 0.098, 0.146

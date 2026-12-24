@@ -15,7 +15,7 @@ EXERFLY.LANG.uk = {
     muscles: 'М’язи', primary: 'Основні', secondary: 'Допоміжні', equipLevel: 'Обладнання та рівень',
     technique: 'Техніка', mistakes: 'Часті помилки', drag: 'Потягни, щоб повернути', no3d: '3D-анімація для цієї вправи з’явиться пізніше',
     perSide: 'на сторону', max: 'до відмови', sec: 'с', min: 'хв',
-    variants: { classic: 'Класика', armsForward: 'Руки вперед', overhand: 'Прямий хват' },
+    variants: { classic: 'Класика', armsForward: 'Руки вперед', overhand: 'Прямий хват', withDumbbells: 'З гантелями', noDumbbells: 'Без гантелей' },
     footer: 'Рекомендації орієнтовні, підбирай вагу під себе.', skip: 'Перейти до вмісту', mainNav: 'Головне меню', homeLabel: 'Exerfly – головна', metaDesc: 'Exerfly — каталог вправ із 3D-анімаціями, технікою та картою задіяних м’язів.', clearSearch: 'Очистити пошук', variant: 'Варіант вправи', breadcrumbs: 'Навігація',
     play: 'Відтворити', pause: 'Пауза', speed: 'Швидкість', glow: 'Підсвітити м’язи', phase: 'Фаза руху', inhale: 'вдих', exhale: 'видих', breatheSteady: 'дихайте рівно', breath: 'Дихання',
     view: 'Ракурс', views: { auto: 'Огляд', front: 'Спереду', side: 'Збоку', back: 'Ззаду' },
