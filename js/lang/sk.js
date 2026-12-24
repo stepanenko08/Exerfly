@@ -28,7 +28,7 @@ EXERFLY.LANG.sk = {
       delAsk: 'Odstrániť „{name}“?', approx: '≈ {n} min', planPick: 'Vybrať plán', planOn: 'Tvoj plán', planOff: 'Zrušiť plán',
       planHint: 'Tréningy idú po poradí. Stránka si pamätá, ktorý nasleduje.', next: 'Nasledujúci tréning', day: 'Deň {n}', activeTitle: 'Nedokončený tréning', activeAsk: 'Máš nedokončený tréning',
       resume: 'Pokračovať', startNew: 'Začať nový bez uloženia tohto', noActive: 'Teraz neprebieha žiadny tréning', name: 'Názov', namePh: 'Napríklad Deň nôh',
-      add: 'Pridať cvik', up: 'Vyššie', down: 'Nižšie', remove: 'Odobrať', drag: 'Presunúť', restSec: 'Pauza, s',
+      add: 'Pridať cvik', up: 'Vyššie', down: 'Nižšie', remove: 'Odobrať', drag: 'Presunúť', descLabel: 'Popis', descPh: 'Napríklad: nohy a zadok, v utorok', restSec: 'Pauza, s',
       secs: 'Sekundy', mins: 'Minúty', limit: 'Najviac 20 cvikov', done: 'Hotovo', errName: 'Zadaj názov programu.',
       errItems: 'Pridaj aspoň jeden cvik.', errReps: 'Zadaj, koľko sa ti podarilo', notFound: 'Program sa nenašiel', finish: 'Ukončiť', finishAsk: 'Ukončiť tréning?',
       discard: 'Odstrániť bez uloženia', discardAsk: 'Skončiť bez uloženia?', noSets: 'Nie je označená žiadna séria, nie je čo uložiť.', left: 'Hotové série: {a} z {b}', goOn: 'Pokračovať',

@@ -26,9 +26,11 @@ DL_GRIP = 0.25                        # половина ширины хвата
 PLATE_R = 0.225
 DL_FEET = dict(footL=(0.13, 0.17), footR=(-0.13, 0.17), toe=10)
 DL_BAR_Z = 0.11                       # гриф над серединой стопы
+SH_YAW = float(np.degrees(np.arctan2(RP['LeftArm'][2]-RP['RightArm'][2], RP['LeftArm'][0]-RP['RightArm'][0])))    # плечевые суставы в скелете чуть не на одной линии — при наклоне руки выходили разной длины
+print('  shoulder yaw fix %.2f' % SH_YAW)
 def dl_pose(s, th, P=None, back=0.0):
     P = dict(P or {}); P['s'] = s
-    P.update(pelvis=(th*0.85, 0, 0), spine=(th*0.15+3*(1-s), 0, 0), neck=-th*0.3, head=-th*0.25, kneeout=6, **DL_FEET)
+    P.update(pelvis=(th*0.85, 0, 0), spine=(th*0.15+3*(1-s), SH_YAW, 0), neck=-th*0.3, head=-th*0.25, kneeout=6, **DL_FEET)
     rel = mid_shoulder_rel(P)
     hang = REACH*0.99
     dx = DL_GRIP-abs(RP['LeftArm'][0])
@@ -338,12 +340,12 @@ def hips_for_knee(P, side, ang):
     h[1] += an[1]+np.sqrt(L*L-(hj[0]-an[0])**2-(hj[2]-an[2])**2)-hj[1]; return tuple(h)
 def rdl_body(s):
     th = RDL_TH*s
-    P = dict(**RDL_FEET, pelvis=(th*0.9, 0, 0), spine=(th*0.1, 0, 0), neck=-th*0.35, head=-th*0.2, kneeout=4, hips=(0, 0.9, -RDL_BACK*s))
+    P = dict(**RDL_FEET, pelvis=(th*0.9, 0, 0), spine=(th*0.1, SH_YAW, 0), neck=-th*0.35, head=-th*0.2, kneeout=4, hips=(0, 0.9, -RDL_BACK*s))
     P['hips'] = hips_for_knee(P, 'Left', RDL_KNEE[0]+(RDL_KNEE[1]-RDL_KNEE[0])*np.sin(np.pi/2*s)); return P
 def rdl_bar(s):
     """Гриф скользит по ногам: руки прямые, точка касания — по коже (contact.py)."""
     P = rdl_body(s); W = body_W(P); V = skin(W, R_LEGS | R_TRUNK); S = (W('LeftArm')[:3, 3]+W('RightArm')[:3, 3])/2
-    dx = RDL_GRIP-min(abs(W('LeftArm')[0, 3]), abs(W('RightArm')[0, 3])); L = np.sqrt((REACH*0.97)**2-dx**2); z = S[2]
+    dx = RDL_GRIP-min(abs(W('LeftArm')[0, 3]), abs(W('RightArm')[0, 3])); L = np.sqrt((REACH*0.99)**2-dx**2); z = S[2]
     for _ in range(12):
         y = S[1]-np.sqrt(max(1e-6, L*L-(z-S[2])**2)); z += 0.7*(touch(V, [0, y, z], (0, 0, 1), 0.30)+0.004)
     return y, z, S[2]
@@ -352,7 +354,7 @@ _z = RDL_P[:, 1]; _p = np.pad(_z, 3, 'edge'); _g = np.array([1, 3, 5, 6, 5, 3, 1
 print('  rdl bar y', RDL_P[::6, 0].round(2), 'z', RDL_P[::6, 1].round(3), 'shoulder z', RDL_P[::6, 2].round(2)); WARN.clear()
 def rdl_fn(P):
     s = P['s']; P.update(rdl_body(s)); z = float(np.interp(s, RDL_S, RDL_P[:, 1])); S = (shoulder(P, 'Left')+shoulder(P, 'Right'))/2
-    dx = RDL_GRIP-min(abs(shoulder(P, 'Left')[0]), abs(shoulder(P, 'Right')[0])); y = S[1]-np.sqrt((REACH*0.97)**2-dx**2-(z-S[2])**2)
+    dx = RDL_GRIP-min(abs(shoulder(P, 'Left')[0]), abs(shoulder(P, 'Right')[0])); y = S[1]-np.sqrt((REACH*0.99)**2-dx**2-(z-S[2])**2)
     for k, sg in (('L', 1), ('R', -1)):
         P['grip'+k] = np.array([sg*RDL_GRIP, y, z])
         P['elbow'+k] = np.array([sg*0.3, 0, -1.0]); P['palm'+k] = np.array([0, 0, -1.0]); P['axis'+k] = np.array([1.0, 0, 0])
@@ -386,7 +388,7 @@ def kbd_pose(s, z):
     P = _kbd_trunk(s); k = KBD_K[0]+(KBD_K[1]-KBD_K[0])*s; D2 = _la**2+_lb**2-2*_la*_lb*np.cos(k); vx = KBD_V0[0]+(KBD_V1[0]-KBD_V0[0])*s; vz = KBD_V0[2]+(KBD_V1[2]-KBD_V0[2])*s
     P['hips'] = (0, 0.7+0.2*s, 0)
     for _ in range(2): o, A = _kbd_leg(P); h = A+np.array([vx, np.sqrt(D2-vx*vx-vz*vz), vz])-o; P['hips'] = (0, h[1], h[2])
-    S = np.array(P['hips'])+mid_shoulder_rel(P); L = REACH*(0.985-0.035*min(1, 2*s)); dx = 0.17-KBD_HALF
+    S = np.array(P['hips'])+mid_shoulder_rel(P); L = REACH*(0.985-0.007*min(1, 2*s)); dx = 0.17-KBD_HALF
     return P, np.array([0, S[1]-np.sqrt(L*L-dx*dx-(S[2]-z)**2), z])
 KBD_S = np.linspace(0, 1, 21); KBD_Z = np.linspace(0.01, 0.17, 21)
 for _ in range(14):                                                   # гиря идёт вплотную к телу, но не сквозь него
@@ -1149,4 +1151,4 @@ def hyper_fn(P):
         P['elbow'+k] = nz(-U_+F_*0.6+X_*sg*0.2); P['palm'+k] = -F_
     return P
 animate('back_extension', [(0, dict(s=0)), (0.35, dict(s=0)), (1.5, dict(s=1)), (1.75, dict(s=1)), (2.85, dict(s=0))],
-        props_fn=lambda c, N: [(HYP, 'show', None)], hand=RELAX, fn=hyper_fn, clear=cross_arms)
+        props_fn=lambda c, N: [(HYP, 'show', None)], hand='soft', fn=hyper_fn, clear=cross_arms)

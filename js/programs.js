@@ -67,7 +67,7 @@ window.EXERFLY_PROGRAMS = function (C) {
   }
   function getProg(id) {
     if (ready[id]) return { ...ready[id], name: P().names[id][0], desc: P().names[id][1] };
-    if (id.startsWith('u-')) { const p = DATA.presets.find(x => 'u-' + x.id === id); if (p) return { id, own: true, name: p.name, desc: '', items: cleanItems(p.items) }; }
+    if (id.startsWith('u-')) { const p = DATA.presets.find(x => 'u-' + x.id === id); if (p) return { id, own: true, name: p.name, desc: String(p.desc || '').slice(0, 140), items: cleanItems(p.items) }; }
     return null;
   }
   const logName = e => (P().names[e.ref] ? P().names[e.ref][0] : e.name || '');
@@ -223,11 +223,11 @@ window.EXERFLY_PROGRAMS = function (C) {
       page(crumbs('#programs', t.all) + `<div class="empty p-wait"><h2 tabindex="-1">${esc(t.create)}</h2><p>${esc(ACC.failed && !ACC.api ? T().acc.failed : t.mineGuest)}</p>${ACC.api ? `<a class="btn" href="#account">${esc(T().acc.signIn)}</a>` : ''}</div>`); return;
     }
     if (!draft || draft.key !== key) {
-      if (what === 'new') draft = { key, id: null, name: '', items: [] };
+      if (what === 'new') draft = { key, id: null, name: '', desc: '', items: [] };
       else {
         const copy = what.startsWith('copy-'), p = getProg(copy ? what.slice(5) : what);
         if (!p) return missing(waitingFor(what));
-        draft = { key, id: copy ? null : what.slice(2), name: copy ? fill(t.copyName, { name: p.name }).slice(0, 60) : p.name, items: p.items.map(i => ({ ...i })) };
+        draft = { key, id: copy ? null : what.slice(2), name: copy ? fill(t.copyName, { name: p.name }).slice(0, 60) : p.name, desc: p.desc || '', items: p.items.map(i => ({ ...i })) };
       }
     }
     title(draft.id ? t.edit : t.create);
@@ -235,6 +235,7 @@ window.EXERFLY_PROGRAMS = function (C) {
       <header class="ex-head"><h1 tabindex="-1">${esc(draft.id ? t.edit : t.create)}</h1></header>
       <form id="p-form" class="p-form" novalidate>
         <label class="fld"><span>${esc(t.name)}</span><input name="pname" maxlength="60" autocomplete="off" placeholder="${esc(t.namePh)}" value="${esc(draft.name)}"></label>
+        <label class="fld"><span>${esc(t.descLabel)}</span><textarea name="pdesc" rows="2" maxlength="140" placeholder="${esc(t.descPh)}">${esc(draft.desc)}</textarea></label>
         <ol class="p-edit" id="p-edit"></ol>
         <button type="button" class="btn p-add" data-p="add">+ ${esc(t.add)}</button>
         <p class="acc-err" id="p-err" role="alert"></p>
@@ -335,13 +336,13 @@ window.EXERFLY_PROGRAMS = function (C) {
   }
   function saveDraft() {
     const t = P(), err = m => { const el = document.getElementById('p-err'); el.textContent = m; if (m) el.scrollIntoView({ block: 'nearest' }); };
-    const name = draft.name.trim(), items = cleanItems(draft.items);
+    const name = draft.name.trim(), desc = draft.desc.replace(/\s+/g, ' ').trim(), items = cleanItems(draft.items);
     if (!name) { err(t.errName); app.querySelector('[name="pname"]').focus(); return; }
     if (!items.length) { err(t.errItems); return; }
     /* без сети Firebase запишет сам, когда появится связь, — поэтому ответа сервера не ждём */
-    const { id, done } = ACC.api.savePreset(draft.id, { name, items });
+    const { id, done } = ACC.api.savePreset(draft.id, { name, desc, items });
     done.catch(() => toast(T().acc.saveErr));
-    const at = DATA.presets.findIndex(p => p.id === id), rec = { id, name, items };
+    const at = DATA.presets.findIndex(p => p.id === id), rec = { id, name, desc, items };
     if (at < 0) DATA.presets.unshift(rec); else DATA.presets[at] = rec;
     draft = null; toast(T().acc.saved); location.replace('#program/u-' + id);
   }
@@ -567,6 +568,7 @@ window.EXERFLY_PROGRAMS = function (C) {
     const el = e.target, r = route();
     if (r.startsWith('edit/') && draft) {
       if (el.name === 'pname') draft.name = el.value;
+      else if (el.name === 'pdesc') draft.desc = el.value;
       else if (el.dataset.k) { const it = draft.items[+el.dataset.i], n = num(el.value); if (it) { it[el.dataset.k] = el.dataset.k === 'reps' && el.value === '' && byId[it.ex].repsType === 'max' ? null : n == null ? 1 : n; editSum(); } }
     } else if (r === 'workout' && WO && el.dataset.k) { WO.items[WO.cur].sets[+el.dataset.n][el.dataset.k] = el.value; keep(); }
   });

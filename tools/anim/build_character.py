@@ -104,6 +104,7 @@ def copy_node(name):
     dst.meshes.append(Mesh(name=name, primitives=prims))
     return add_node(name, len(dst.meshes)-1, on.translation or (0, 0, 0))
 BENCH = copy_node('Bench'); BAR = copy_node('Barbell'); PULL = copy_node('PullupBar')
+PULL_Y0 = min(dst.accessors[p.attributes.POSITION].min[1] for p in dst.meshes[dst.nodes[PULL].mesh].primitives)   # низ рамы
 
 # гантель: ось X, центр = хват
 hd = Geo(); hd.cyl([0, 0, 0], [1, 0, 0], 0.015, 0.16)
@@ -292,6 +293,12 @@ def write(name, clip, N, props):
 
 GRIP = ['Grip']                                                       # узел HandGrip — центр грифа в ладони (hand_rig5.py)
 HANDS = __import__('json').load(open(CHAR.replace('.glb', '.hand.json')))
+for _h in HANDS.values():                                                 # 'soft' — почти ровная ладонь (лежит на груди)
+    if isinstance(_h, dict) and 'poses' in _h:
+        _q = {}
+        for _b, _a in _h['poses']['flat'].items():
+            _a, _r = np.array(_a, float), np.array(_h['poses']['relax'][_b], float); _r = _r if _a@_r >= 0 else -_r; _v = _a*0.7+_r*0.3; _q[_b] = (_v/np.linalg.norm(_v)).tolist()
+        _h['poses']['soft'] = _q
 def palm_axis(side):
     R = rig.world({}, 0)(side+'Hand')[:3, :3]
     k = int(np.argmax(np.abs(R[2]))); return k, np.sign(R[2, k])
@@ -427,6 +434,9 @@ if not PROC_ONLY:
     spread = np.ptp(np.array([(g['gl']+g['gr'])/2 for g in G]), 0)
     print('  pullup hands spread (m):', spread.round(3))
     dst.nodes[PULL].translation = [0.0, float(gm[1]-BY), float(gm[2])]
+    for p in dst.meshes[dst.nodes[PULL].mesh].primitives:                  # стойки доходят до пола (раньше рама висела в воздухе)
+        a = dst.accessors[p.attributes.POSITION]; o = dst.bufferViews[a.bufferView].byteOffset; v = np.frombuffer(bytes(blob[o:o+12*a.count]), '<f4').reshape(-1, 3).copy()
+        v[v[:, 1] < 1.0, 1] -= dst.nodes[PULL].translation[1]+PULL_Y0; blob[o:o+12*a.count] = v.astype('<f4').tobytes(); a.min = v.min(0).tolist(); a.max = v.max(0).tolist()
     write('pullup', clip, N, [(PULL, 'show', None)])
 
     CLIPS = [c for c in __import__('json').loads(open('clips.json').read()) if c['name'] in os.environ.get('ONLY', c['name']).split(',')]

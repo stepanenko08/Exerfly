@@ -320,20 +320,30 @@ def cross_arms(clip, N):
     for pas, sd, sg in ((0, 'Right', -1), (0, 'Left', 1), (1, 'Right', -1), (1, 'Left', 1)):      # второй проход учитывает уже опущенное плечо другой руки
         if sd == 'Right': DN = [np.zeros((0, 3)), np.zeros((0, 3))]
         q0, m0 = skin_n(rig.world(clip, 0), region(('Left' if sd == 'Right' else 'Right')+'Arm')); q0, m0 = (q0, m0) if pas else (q0[:0], m0[:0]); P0 = np.r_[PT, q0, DN[0]]; n0 = np.r_[nT, m0, DN[1]]
-        d = _nz(-X*sg*0.80+U*0.52-F*(0.30 if sd == 'Right' else 0.28)); n = _nz(-F+X*sg*0.25); n = _nz(n-np.dot(n, d)*d); ld, lp = (np.array(HANDS[sd][q]) for q in ('dir', 'palm')); lp = _nz(lp-np.dot(lp, ld)*ld)
-        R = np.stack([d, n, np.cross(d, n)], 1)@np.stack([ld, lp, np.cross(ld, lp)], 1).T; So = W(('Right' if sd == 'Left' else 'Left')+'Arm')[:3, 3]
-        keep_world(clip, 0, sd+'Hand', R); W1 = rig.world(clip, 0); hq = skin(W1, R_HAND[sd])-W1(sd+'Hand')[:3, 3]; mid = hq.mean(0); tr = cKDTree(P0)
-        base = So+X*sg*0.055-U*(0.030 if sd == 'Right' else 0.060); off = 0.30
-        while off > 0.0:
-            w = base+F*off-(mid-F*np.dot(mid, F))
-            if near_in(tr, n0, hq+w) > 0.004: break
-            off -= 0.002
+        ld, lp = (np.array(HANDS[sd][q]) for q in ('dir', 'palm')); lp = _nz(lp-np.dot(lp, ld)*ld); So = W(('Right' if sd == 'Left' else 'Left')+'Arm')[:3, 3]; cand = []
+        tP = cKDTree(PT)
+        P1 = np.r_[PT, q0]; tP = cKDTree(P1); tr = cKDTree(P0)
+        for tilt in np.arange(0.0, 1.0, 0.1):                            # наклон кисти и место на груди: берём то, при котором ладонь ближе всего к коже
+            d = _nz(-X*sg*0.80+U*0.52-F*tilt); n = _nz(-F+X*sg*0.25); n = _nz(n-np.dot(n, d)*d)
+            R = np.stack([d, n, np.cross(d, n)], 1)@np.stack([ld, lp, np.cross(ld, lp)], 1).T; keep_world(clip, 0, sd+'Hand', R); W1 = rig.world(clip, 0); hq = skin(W1, R_HAND[sd])-W1(sd+'Hand')[:3, 3]; mid = hq.mean(0)
+            for ox in (0.055, 0.075, 0.095, 0.115):
+                for oy in (0.03, 0.055, 0.08):
+                    base = So+X*sg*ox-U*(oy+(0 if sd == 'Right' else 0.02)); off = 0.28
+                    while off > 0.0:
+                        w = base+F*off-(mid-F*np.dot(mid, F))
+                        if near_in(tr, n0, hq+w) > 0.004: break
+                        off -= 0.004
+                    cand.append((np.median(tP.query(hq+w)[0])+0.03*abs(ox-0.075)+0.03*abs(oy-0.055), tilt, off, w, R))
+        gap_, tilt, off, w, R = min(cand, key=lambda q: q[0]); keep_world(clip, 0, sd+'Hand', R); print('  palm to chest: gap %.0f mm, tilt %.2f' % (gap_*1000, tilt))
         fa = region(sd+'ForeArm')
-        best = None
-        for it, pf in enumerate(np.arange(-0.1, 1.9, 0.1)):          # локоть выносим вперёд ровно настолько, чтобы предплечье не входило в грудь и в другую руку
-            bend_to(clip, 0, (sd+'Arm', sd+'ForeArm', sd+'Hand'), w, pole=-U*1.0+F*pf+X*sg*0.45); W1 = rig.world(clip, 0); q = skin(W1, fa); q = q[np.linalg.norm(q-W1(sd+'ForeArm')[:3, 3], axis=1) > 0.07]; m = near_in(tr, n0, q)
-            if best is None or m < best[0]-0.001: best = (m, pf)
-            if m < 0.008: break
+        for lift in range(4):                                       # предплечье всё ещё входит в другую руку — чуть приподнять кисть
+            best = None
+            for it, pf in enumerate(np.arange(-0.1, 1.9, 0.1)):          # локоть выносим вперёд ровно настолько, чтобы предплечье не входило в грудь и в другую руку
+                bend_to(clip, 0, (sd+'Arm', sd+'ForeArm', sd+'Hand'), w, pole=-U*1.0+F*pf+X*sg*0.45); W1 = rig.world(clip, 0); q = skin(W1, fa); q = q[np.linalg.norm(q-W1(sd+'ForeArm')[:3, 3], axis=1) > 0.07]; m = near_in(tr, n0, q)
+                if best is None or m < best[0]-0.001: best = (m, pf)
+                if m < 0.008: break
+            if best[0] < 0.009: break
+            w = w+F*(best[0]-0.005)
         m = best[0]; bend_to(clip, 0, (sd+'Arm', sd+'ForeArm', sd+'Hand'), w, pole=-U*1.0+F*best[1]+X*sg*0.45); W1 = rig.world(clip, 0)
         l = _nz(W1(sd+'Hand')[:3, 3]-W1(sd+'ForeArm')[:3, 3]); nat = wrot(W1(sd+'ForeArm'))@wrot(REST(sd+'ForeArm')).T@wrot(REST(sd+'Hand')); q = mat2q(R@nat.T); q = q if q[3] >= 0 else -q
         a = 2*np.arctan2(np.dot(q[:3], l), q[3]); a = (a+np.pi) % (2*np.pi)-np.pi; set_world_delta(clip, 0, sd+'ForeArm', qmat(np.r_[l*np.sin(a*0.3), np.cos(a*0.3)]), W1); keep_world(clip, 0, sd+'Hand', R)

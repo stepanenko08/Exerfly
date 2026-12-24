@@ -1,7 +1,7 @@
 /* Exerfly — личный кабинет: вход (email + пароль, Google) и данные пользователя в Firebase.
    Этот файл только связывает сайт с Firebase; всё, что видно на экране, рисует js/app.js.
    Данные в базе: users/{uid} = { name, email, fav: [id упражнений], birth, height, weight, plan: { id, next }, createdAt, updatedAt }.
-   Рядом: users/{uid}/presets — свои программы { name, items }, users/{uid}/log — завершённые тренировки (js/programs.js). Правила базы — firestore.rules. */
+   Рядом: users/{uid}/presets — свои программы { name, desc, items }, users/{uid}/log — завершённые тренировки (js/programs.js). Правила базы — firestore.rules. */
 const V = '13.5.1';
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 

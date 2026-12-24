@@ -29,3 +29,8 @@ python3 build2.py <персонаж ath.glb> <old_model/exercises.glb> <папк
 
 ## Проверка пересечений со снарядами
 `python3 pen.py модель_м.glb,модель_ж.glb leg_press,hip_thrust` — глубина в мм по частям тела.
+
+## Осмотр листами кадров
+`sheet_jobs.py j.json squat pullup ...` готовит задание, `sheet.py j.json [ШxВ]` снимает фазы × ракурсы для m.glb и f.glb в out/ (рядом sheet.html, model-viewer.min.js и http.server 8790). Около 1,5 мин на 19 упражнений.
+`angles.py модель_м.glb,модель_ж.glb deadlift,...` — углы в локтях по ходу анимации.
+`clean/hem_strip.py` — ровный край шорт и рукавов (см. sources-3d/README.md).
