@@ -449,11 +449,13 @@ ul.grid { list-style: none; margin: 0; padding: 0; }
   .player { flex-wrap: wrap; border-radius: 20px; gap: 8px; }
   .glow-btn span { display: none; } .glow-btn { padding: 0 11px; }
   .speed { margin-left: auto; }
-  /* телефон: 1-я строка — дыхание + ползунок, 2-я — пауза, скорость, подсветка */
-  .player { row-gap: 0; }
-  .player::before { content: ""; order: 3; flex-basis: 100%; height: 8px; }   /* перенос строки */
-  .player .breath { order: 1; } #scrub { order: 2; flex-basis: 0; }
-  .player .pbtn { order: 4; } .player .speed { order: 5; } .player .glow-btn { order: 6; }
+  /* телефон: 1-я строка — ползунок, 2-я — пауза, дыхание, скорость, подсветка */
+  .player { row-gap: 8px; column-gap: 6px; }
+  #scrub { order: 1; flex-basis: 100%; }
+  .player .pbtn { order: 2; } .player .breath { order: 3; } .player .speed { order: 4; } .player .glow-btn { order: 5; }
+  .player .speed button { padding-inline: 6px; }
+  .player .breath { flex: 1 1 78px; min-width: 78px; max-width: max-content; white-space: normal; line-height: 1.1; padding: 0 8px; gap: 5px; }
+  .player .breath i { flex: none; }
   .stage .hint { display: none; }                          /* подсказку «тяни» на телефоне не показываем — меньше всего поверх модели */
   .stage-top { right: 16px; }
   .stage .seg.views { right: 10px; top: 46%; border-radius: 18px; }
