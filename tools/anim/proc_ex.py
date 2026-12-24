@@ -406,25 +406,44 @@ def kb_track(clip, N):
 animate('kettlebell_deadlift', [(0, dict(s=0)), (1.05, dict(s=1)), (1.13, dict(s=1)), (2.2, dict(s=0)), (2.27, dict(s=0))], props_fn=kb_track, grip=True, fn=kbd_fn)
 
 # ---------------- тяга штанги в наклоне ----------------
-ROW_BASE = dict(footL=(0.17, 0.05), footR=(-0.17, 0.05), toe=10, kneeout=6,
-                pelvis=(52, 0, 0), spine=(8, 0, 0), neck=-24, head=-10, hips=(0, 0.84, -0.20))
-_c, _ = solve(ROW_BASE); _W = rig.world(_c, 0)
-ROW_H = _W('Hips')[:3, 3]; ROW_U = nz(_W('Spine2')[:3, 3]-ROW_H); ROW_F = nz(np.cross([1, 0, 0], ROW_U))   # вперёд от груди
-ROW_TF = 0.33
+def elbow_plane(S, G, F_, f0, sg, la=None):
+    """Направление локтя, при котором он идёт на расстоянии f0 от плоскости спины (F_ — вперёд от груди), наружу от корпуса."""
+    la = la or LIMB[('Left', 'arm')]['la']; lb = REACH-la; d = G-S; L = min(np.linalg.norm(d), (la+lb)*0.9995); u = nz(d); ca = np.clip((la*la+L*L-lb*lb)/(2*la*L), -1, 1); C = S+u*la*ca; rr = la*np.sqrt(1-ca*ca)
+    e1 = nz(np.cross(u, F_)); e2 = np.cross(u, e1); A, B = e1@F_, e2@F_; t0 = np.arctan2(B, A); dt = np.arccos(np.clip((f0-(C-S)@F_)/(rr*np.hypot(A, B)+1e-9), -1, 1))
+    D = [np.cos(t)*e1+np.sin(t)*e2 for t in (t0-dt, t0+dt)]; Ud = np.cross(F_, [1.0, 0, 0]); Ud = Ud*np.sign(Ud[1]+Ud[2]*0.5)
+    return max(D, key=lambda q: sg*q[0]-1.0*(q@Ud))          # из двух положений — локоть наружу и вниз вдоль корпуса
+def elbow_side(S, G, F_, x):
+    """Направление локтя, при котором он идёт на расстоянии x от середины тела (рядом с корпусом), назад от груди."""
+    la = LIMB[('Left', 'arm')]['la']; lb = REACH-la; d = G-S; L = min(np.linalg.norm(d), (la+lb)*0.9995); u = nz(d); ca = np.clip((la*la+L*L-lb*lb)/(2*la*L), -1, 1); C = S+u*la*ca; rr = la*np.sqrt(1-ca*ca)
+    e1 = nz(np.cross(u, [1.0, 0, 0])); e2 = np.cross(u, e1); A, B = e1[0], e2[0]; t0 = np.arctan2(B, A); dt = np.arccos(np.clip((x-C[0])/(rr*np.hypot(A, B)+1e-9), -1, 1))
+    return min([np.cos(t)*e1+np.sin(t)*e2 for t in (t0-dt, t0+dt)], key=lambda q: q@F_)
+def smooth_poles(fn, sig=3.0, n=41):
+    """fn(s) → направления локтей (Л, П); сглаженная таблица, чтобы локоть не дёргался."""
+    from scipy.ndimage import gaussian_filter1d
+    S_ = np.linspace(0, 1, n); T = gaussian_filter1d(np.array([fn(q) for q in S_]), sig, axis=0, mode='nearest'); WARN.clear()
+    return lambda s: [nz([np.interp(s, S_, T[:, k, i]) for i in range(3)]) for k in (0, 1)]
+ROW_G = 0.24
+def row_body(s):
+    P = dict(footL=(0.17, 0.05), footR=(-0.17, 0.05), toe=10, kneeout=6, pelvis=(56-2.5*s, 0, 0), spine=(7-1.5*s, 0, 0), neck=-26+2*s, head=-10, hips=(0, 0.8, -0.285+0.008*s))
+    P['spine'] = (7-1.5*s, ROW_TURN, 0); P['hips'] = hips_for_knee(P, 'Left', 146+3*s); return P
+ROW_TURN = 0.0; _W = body_W(row_body(0)); ROW_TURN = (_W('RightArm')[1, 3]-_W('LeftArm')[1, 3])*216          # плечи на одной высоте
+def row_bar(s):
+    """Гриф: внизу висит под плечами у голеней, вверх идёт вдоль бёдер и касается низа живота."""
+    P = row_body(s); W = body_W(P); H = W('Hips')[:3, 3]; U_ = nz(W('Neck')[:3, 3]-H); F_ = nz(np.cross([1, 0, 0], U_)); S = (W('LeftArm')[:3, 3]+W('RightArm')[:3, 3])/2
+    lo = np.array([0, S[1]-np.sqrt((REACH*0.985)**2-(ROW_G-0.175)**2), S[2]-0.005]); V = skin(W, R_TRUNK | R_LEGS); p = H+U_*0.130
+    hi = p+F_*(touch(V, p, F_, 0.16)+0.003); hi[0] = 0; b = lo+(hi-lo)*s
+    b[2] += max(0, touch(skin(W, R_LEGS), b, (0, 0, 1), 0.27)+0.010); return b
+ROW_S = np.linspace(0, 1, 25); ROW_B = np.array([row_bar(s_) for s_ in ROW_S]); _z = ROW_B[:, 2]; _g = np.array([1, 3, 5, 6, 5, 3, 1])/24.; _z = np.maximum(_z, np.convolve(np.pad(_z, 3, 'edge'), _g, 'valid')); ROW_B[:, 2] = np.convolve(np.pad(_z, 3, 'edge'), _g, 'valid'); ROW_B[-1] = row_bar(1.0)
+print('  barbell row bar y', ROW_B[::6, 1].round(2), 'z', ROW_B[::6, 2].round(3)); WARN.clear()
+ROW_POLE = None; ROW_EX = 0.060                                 # локти вверху: у боков, предплечья параллельны
 def row_fn(P):
-    s = P['s']; P.update(ROW_BASE)
-    # корпус не застывший: на подъёме чуть выпрямляется и подаётся, голова следует, колени пружинят
-    P.update(pelvis=(52-6*s, 0, 0), spine=(8-3*s+1.5*np.sin(np.pi*s), 0, 0), neck=-24+4*s, head=-10+2*s,
-             hips=(0, 0.84+0.012*s, -0.20+0.015*s))
-    W = body_W(P); H = W('Hips')[:3, 3]; U_ = nz(W('Spine2')[:3, 3]-H); F_ = nz(np.cross([1, 0, 0], U_))
+    s = P['s']; P.update(row_body(s)); W = body_W(P); H = W('Hips')[:3, 3]; U_ = nz(W('Neck')[:3, 3]-H); F_ = nz(np.cross([1, 0, 0], U_)); b = np.array([np.interp(s, ROW_S, ROW_B[:, i]) for i in range(3)])
     for k, sd, sg in (('L', 'Left', 1), ('R', 'Right', -1)):
-        b_ = [hang_grip(P, 0.26, q_) for q_ in ('Left', 'Right')]; bottom = np.array([sg*0.26, max(b_[0][1], b_[1][1]), (b_[0][2]+b_[1][2])/2])      # гриф ровный, даже если плечи чуть несимметричны
-        top = H+U_*0.20+F_*ROW_TF+np.array([sg*0.26, 0, 0])                     # к животу; локти не выше линии спины
-        g = bottom+(top-bottom)*s+np.array([0, 0, -0.03])*np.sin(np.pi*s)
-        P['grip'+k] = g
-        P['elbow'+k] = nz(lerp((sg*0.35, 0.0, -1.0), (sg*0.45, 0.45, -1.0), s))
+        S = W(sd+'Arm')[:3, 3]; P['grip'+k] = b+np.array([sg*ROW_G, 0, 0])
+        P['elbow'+k] = ROW_POLE(s)[0 if k == 'L' else 1] if ROW_POLE else elbow_side(S, P['grip'+k], F_, sg*(abs(S[0])*(1-s)+(abs(S[0])+ROW_EX)*s+0.035*(1-s)))      # локти вдоль корпуса, вверху — у линии спины
         P['palm'+k] = np.array([0, 0, -1.0]); P['axis'+k] = np.array([1.0, 0, 0])
     return P
+ROW_POLE = smooth_poles(lambda q: [row_fn(dict(s=q))['elbow'+k] for k in 'LR'])
 animate('barbell_row', [(0, dict(s=0)), (0.35, dict(s=0)), (1.0, dict(s=1)), (1.25, dict(s=1)), (2.25, dict(s=0))],
         props_fn=bar_track, grip=True, fn=row_fn)
 
@@ -590,56 +609,70 @@ def foot_on_bench(ankle, heel, side, yaw):
     ball = ankle+Df@(RP[side+'ToeBase']-RP[side+'Foot'])
     return (ball[0], ball[2], heel, ball[1]-BALL_Y)
 DR_X = 0.14                                                      # скамья под левым коленом и левой рукой
-FB_ROW = flat_bench('FlatBenchRow', x=DR_X, z=0.16)
+DR_BZ = 0.22; FB_ROW = flat_bench('FlatBenchRow', x=DR_X, z=DR_BZ)
+DR_KH, DR_AH = 0.045, 0.010                                    # высота колена и голеностопа над скамьёй (уточняются по коже ниже)
 DR_KA = 34                                                       # бедро опорной ноги наклонено назад — таз ниже
-def dr_base(th):
+def dr_base(th, ka=None):
     P = dict(pelvis=(th, 0, 0), spine=(2, 0, 0), neck=-18, head=-6, toe=6, footR=(-0.21, 0.10), hips=(0, 0, 0))
     P['footL'] = (0.12, -0.3, 160, 0.4)
     W = body_W(P); hj = W('LeftUpLeg')[:3, 3]; la = LIMB[('Left', 'leg')]['la']; lb = LIMB[('Left', 'leg')]['lb']
-    knee = np.array([DR_X-0.01, FB_TOP+0.066, -0.175]); ka = np.radians(DR_KA)
+    knee = np.array([DR_X-0.01, FB_TOP+DR_KH, -0.175]); ka = np.radians(DR_KA if ka is None else ka)
     hy = knee[1]+la*0.995*np.cos(ka)-hj[1]
     P['hips'] = (DR_X-0.01-hj[0], hy, knee[2]-hj[2]+la*0.995*np.sin(ka))
-    ank = np.array([knee[0], FB_TOP+0.055, knee[2]-np.sqrt(lb**2-0.011**2)*0.995])
-    P['footL'] = foot_on_bench(ank, 145, 'Left', 6); P['kneeL'] = np.array([0, -1.0, 0.25]); P['toefollowL'] = True
+    ank = np.array([knee[0], FB_TOP+DR_AH, knee[2]-np.sqrt(lb**2-(DR_KH-DR_AH)**2)*0.999])
+    P['footL'] = foot_on_bench(ank, 92, 'Left', 4); P['kneeL'] = np.array([0, -1.0, 0.25]); P['toefollowL'] = True
     hr = body_W(P)('RightUpLeg')[:3, 3]
     P['footR'] = (hr[0]-0.08, hr[2]+0.12)                          # стоящая нога — под тазом, чуть в сторону
     return P
+_sel = R_LEGS & (region('LeftUpLeg', 'LeftLeg')); DR_END = DR_BZ-0.60
+for _ in range(8):                                               # колено и голень лежат на подушке: кожа вдавлена на 5 мм
+    _V = skin(body_W(dr_base(75)), _sel); _k = _V[(_V[:, 2] > -0.23) & (_V[:, 2] < -0.08)][:, 1].min()-FB_TOP+0.005; _a = _V[(_V[:, 2] > DR_END+0.03) & (_V[:, 2] < DR_END+0.09)][:, 1].min()-FB_TOP+0.005
+    DR_KH -= _k; DR_AH -= _k+(_a-_k)*1.6
+print('  dumbbell row: knee %.3f ankle %.3f above the pad, left gaps %.4f %.4f' % (DR_KH, DR_AH, _k, _a))
 ARM_W = LIMB[('Left', 'arm')]['la']+LIMB[('Left', 'arm')]['lb']           # плечо → запястье
+DR_PALM = 0.024 if ARM_W > 0.512 else 0.045                       # запястье над скамьёй, когда ладонь лежит (м / ж; см. печать palm on bench)
+print('  arm length %.3f' % ARM_W)
 for _th in range(60, 110):                                       # корпус почти параллельно полу, опорная рука прямая
     _W = body_W(dr_base(_th))
-    if _W('LeftArm')[1, 3]-(FB_TOP+0.06) <= ARM_W*0.95: break
+    if _W('LeftArm')[1, 3]-(FB_TOP+DR_PALM) <= ARM_W*0.95: break
 DR_TH = _th; _S = _W('LeftArm')[:3, 3]; print('  dumbbell row: pelvis pitch', DR_TH, 'shoulder y %.3f hips y %.3f' % (_S[1], _W('Hips')[1, 3]))
 DR_TF = 0.30
 _W = body_W(dr_base(DR_TH)); _SL = _W('LeftArm')[:3, 3]
-_dy = _SL[1]-(FB_TOP+0.06); _dz = np.sqrt(max(0, (ARM_W*0.975)**2-_dy**2-0.02**2))
-DR_HAND = np.array([_SL[0]+0.02, FB_TOP+0.06, min(_SL[2]+_dz, 0.16+0.6-0.185)])
+_dy = _SL[1]-(FB_TOP+DR_PALM); _dz = np.sqrt(max(0, (ARM_W*0.975)**2-_dy**2-0.02**2))
+DR_HAND = np.array([_SL[0]+0.02, FB_TOP+DR_PALM, min(_SL[2]+_dz, DR_BZ+0.6-0.25)])
 DR_WRIST = -75
+DR_Y0 = DR_HAND[1]+0.985*ARM_W-0.012                               # высота опорного плеча: рука прямая
+def dr_pose(s, q0=None):
+    """Опорное плечо и колено стоят на месте, корпус поворачивается: рабочее плечо внизу опускается, вверху — чуть выше опорного."""
+    want = -0.095+0.125*s; q = np.array([DR_TH-4.0, 0.0, DR_KA, 0.0]) if q0 is None else np.array(q0, float); FR = dr_base(DR_TH)['footR']; hx = body_W(dr_base(DR_TH))('LeftUpLeg')[:3, 3]
+    la = LIMB[('Left', 'leg')]['la']*0.995; kn = np.array([DR_X-0.01, FB_TOP+DR_KH, -0.175])
+    def f(q):
+        P = dr_base(DR_TH, q[2]); P['footR'] = FR; P['pelvis'] = (q[0], 0.22*q[1], 0); P['spine'] = (2, 0.78*q[1], q[3]); a = np.radians(q[2])
+        hj = body_W(P)('LeftUpLeg')[:3, 3]; P['hips'] = tuple(np.array(P['hips'], float)+kn+la*np.array([0, np.cos(a), np.sin(a)])-hj)      # бедро поворачивается вокруг неподвижного колена
+        W = body_W(P); L, R_ = W('LeftArm')[:3, 3], W('RightArm')[:3, 3]; return P, np.array([L[1]-DR_LS[1], R_[1]-L[1]-want, L[2]-DR_LS[2], L[0]-DR_LS[0]])
+    for _ in range(9):
+        P, e = f(q)
+        if np.abs(e).max() < 2e-4: break
+        J = np.stack([f(q+d)[1]-e for d in np.eye(4)], 1); q = q-np.clip(np.linalg.solve(J, e), -8, 8)
+    return f(q)[0], q
+DR_LS = np.array([0, 0, 0.]); DR_LS = np.array([_SL[0], np.hypot(0, DR_HAND[1]+np.sqrt((ARM_W*0.993)**2-(_SL[2]-DR_HAND[2])**2-(_SL[0]-DR_HAND[0])**2)), _SL[2]])
+DR_S = np.linspace(0, 1, 13); DR_Q = []; _q = None
+for s_ in DR_S: _q = dr_pose(s_, _q)[1]; DR_Q.append(_q)
+DR_Q = np.array(DR_Q); print('  dumbbell row: support shoulder', DR_LS.round(3), 'pitch', DR_Q[::4, 0].round(1), 'turn', DR_Q[::4, 1].round(1), 'thigh', DR_Q[::4, 2].round(1), 'side', DR_Q[::4, 3].round(1)); WARN.clear()
 def drow_fn(P):
-    s = P['s']; P.update(dr_base(DR_TH))
-    # небольшое, почти параллельное полу движение корпуса: чуть поднимается и раскрывается к рабочей руке
-    h = np.array(P['hips']); P['hips'] = tuple(h+np.array([-0.008*s, 0.018*s, -0.012*s]))
-    P['pelvis'] = (DR_TH-2.5*s, -2*s, -2*s); P['spine'] = (2-1.5*s, -5*s, -4*s)
-    W = body_W(P); H = W('Hips')[:3, 3]; U_ = nz(W('Spine2')[:3, 3]-H); F_ = nz(np.cross([1, 0, 0], U_))
-    a_, b_ = DR_TH-22, DR_TH+14                                    # наклон подбираем так, чтобы опорная рука оставалась прямой
-    for _ in range(11):
-        m_ = (a_+b_)/2; P['pelvis'] = (m_, -2*s, -2*s); d_ = np.linalg.norm(body_W({k: v for k, v in P.items() if k[:4] not in ('hand', 'grip')})('LeftArm')[:3, 3]-DR_HAND)
-        if d_ > ARM_W*0.988: a_ = m_
-        else: b_ = m_
-    W = body_W(P); H = W('Hips')[:3, 3]; U_ = nz(W('Spine2')[:3, 3]-H); F_ = nz(np.cross([1, 0, 0], U_))
-    P['handL'] = DR_HAND                                          # опорная ладонь неподвижно лежит на скамье
-    P['elbowL'] = np.array([0.3, 0, -1.0]); P['palmL'] = np.array([0, -1.0, 0]); P['wristL'] = DR_WRIST
-    SR = W('RightArm')[:3, 3]
-    bottom = np.array([SR[0]-0.045, SR[1]-(REACH*0.97), SR[2]+0.04])
-    top = H+U_*0.14+F_*DR_TF+np.array([-0.235, 0, 0])
+    s = P['s']; Q, _ = dr_pose(s, [np.interp(s, DR_S, DR_Q[:, i]) for i in (0, 1, 2, 3)]); P.update(Q)
+    W = body_W(P); H = W('Hips')[:3, 3]; U_ = nz(W('Spine2')[:3, 3]-H); F_ = nz(np.cross([1, 0, 0], U_)); SR = W('RightArm')[:3, 3]
+    P['handL'] = DR_HAND; P['elbowL'] = np.array([0.3, 0, -1.0]); P['palmL'] = np.array([0, -1.0, 0]); P['wristL'] = DR_WRIST      # опорная ладонь неподвижна
+    bottom = np.array([SR[0]-0.05, SR[1]-REACH*0.98, SR[2]+0.035]); top = H+U_*0.15+F_*0.265; top[0] = DR_DX
     P['gripR'] = bottom+(top-bottom)*s
-    P['elbowR'] = nz(lerp((-0.25, 0.0, -1.0), (-0.3, 0.5, -1.0), s))
-    P['palmR'] = np.array([1.0, 0, 0]); P['axisR'] = np.array([0, 0, 1.0])
+    P['elbowR'] = nz(lerp((-0.25, 0.0, -1.0), (-0.22, 0.6, -1.0), s)); P['palmR'] = np.array([1.0, 0, 0]); P['axisR'] = np.array([0, 0, 1.0])
     return P
+DR_DX = -0.285
 def one_db(clip, N):
-    out = dumbbell_track(clip, N)
-    return [x for x in out if x[0] == DB[1]]
+    out = dumbbell_track(clip, N, BDB)
+    return [x for x in out if x[0] == BDB[1]]
 animate('dumbbell_row', [(0, dict(s=0)), (0.3, dict(s=0)), (1.0, dict(s=1)), (1.25, dict(s=1)), (2.3, dict(s=0))],
-        props_fn=lambda c, N: [(FB_ROW, 'show', None)]+one_db(c, N), grip=True, hand={'Left': FLAT, 'Right': FIST}, fn=drow_fn, clear=lambda c, N: palm_on_top(c, N, 'Left', FB_TOP))
+        props_fn=lambda c, N: [(FB_ROW, 'show', None)]+one_db(c, N), grip=True, hand={'Left': FLAT, 'Right': FIST}, fn=drow_fn, clear=lambda c, N: palm_on_top(c, N, 'Left', FB_TOP, x=DR_X+0.035))
 
 # ---------------- болгарские выпады ----------------
 BSS_FX = 0.12
@@ -838,18 +871,20 @@ _q = _V[(np.abs(_V[:, 0]) < 0.17) & (_V[:, 2] > LP_SZ-0.18) & (_V[:, 2] < LP_SZ+
 _q = _V[(np.abs(_V[:, 0]) > 0.04) & (np.abs(_V[:, 0]) < 0.23)]; _ky = float(touch(_q, [0, 0, _kz], (0, 1, 0), 0.23, r=0.055)-0.005); print('  lat pulldown seat %.3f roller y %.3f' % (LP_SEAT, _ky))
 LPT = cable_tower('CableTowerLP', 0.62, 2.33, seat=(LP_SZ, LP_SEAT, _kz, _ky))
 LPBAR = handle_bar('LatBar', 0.58, bend=1)
+LP_POLE = None; LP_G = 0.35
 def lp_fn(P):
     s = P['s']; P.update(lp_body(s))
     W = body_W(P); Sm = (W('LeftArm')[:3, 3]+W('RightArm')[:3, 3])/2
     H = W('Hips')[:3, 3]; U_ = nz(W('Spine2')[:3, 3]-H); F_ = nz(np.cross([1, 0, 0], U_))
     for k, sg in (('L', 1), ('R', -1)):
-        S = W(('Left' if k == 'L' else 'Right')+'Arm')[:3, 3]; dx = 0.40-abs(S[0])
-        top = np.array([sg*0.40, S[1]+np.sqrt((REACH*0.975)**2-dx**2-0.17**2), S[2]+0.17])
-        bot = Sm+F_*0.21-U_*0.05+np.array([sg*0.40, 0, 0])
-        P['grip'+k] = top+(bot-top)*s
-        P['elbow'+k] = nz(lerp((sg*1.0, -0.2, -0.2), (sg*0.6, -1.0, -0.4), s))
+        S = W(('Left' if k == 'L' else 'Right')+'Arm')[:3, 3]; dx = LP_G-abs(S[0])
+        top = np.array([sg*LP_G, S[1]+np.sqrt((REACH*0.975)**2-dx**2-0.17**2), S[2]+0.17])
+        bot = Sm+F_*0.187+U_*0.045+np.array([sg*LP_G, 0, 0])
+        P['grip'+k] = top+(bot-top)*s+F_*0.03*np.sin(np.pi*s)
+        P['elbow'+k] = LP_POLE(s)[0 if k == 'L' else 1] if LP_POLE else elbow_plane(S, P['grip'+k], F_, 0.035, sg)                     # локти движутся в плоскости спины, не уходят назад
         P['axis'+k] = np.array([1.0, 0, 0]); P['palm'+k] = nz(np.array([0, 0.3, 1.0]))
     return P
+LP_POLE = smooth_poles(lambda q: [lp_fn(dict(s=q))['elbow'+k] for k in 'LR'])
 animate('lat_pulldown', [(0, dict(s=0)), (0.35, dict(s=0)), (1.15, dict(s=1)), (1.4, dict(s=1)), (2.5, dict(s=0))],
         props_fn=lambda c, N: bar_handle_props(LPBAR, c, N, LPT), grip=True, fn=lp_fn)
 

@@ -280,6 +280,20 @@ def align_hands(clip, N, ax=None):
             bend_to(clip, f, (sd+'Arm', sd+'ForeArm', sd+'Hand'), g0-(W(sd+'HandGrip')[:3, 3]-W(sd+'Hand')[:3, 3]))
     print('  hands aligned to bar, max turn %.0f°' % mx)
 
+# ---------- подтягивания: работа корпуса, ноги почти прямые ----------
+def pullup_body(clip, N):
+    """Внизу тело вытянуто; на подъёме грудь идёт к перекладине, корпус отклоняется, ноги чуть отстают и сгибаются только у верхней точки."""
+    from scipy.ndimage import gaussian_filter1d as gf
+    y = gf(np.array([rig.world(clip, f)('Hips')[1, 3] for f in range(N)]), 2, mode='nearest'); h = (y-y.min())/np.ptp(y); v = gf(np.gradient(h), 5, mode='nearest'); v /= np.abs(v).max(); lag = np.roll(v, 5); lag[:5] = v[0]*0
+    win = np.minimum(1, np.minimum(np.arange(N), N-1-np.arange(N))/8.0); v = v*win; lag = lag*win; H = np.array(clip['Hips']['translation'], float)
+    for f in range(N):
+        a = 5*h[f]+4*v[f]; W = rig.world(clip, f); set_world_delta(clip, f, 'Hips', rax(-a), W); H[f, 2] += (0.05*h[f]+0.030*v[f])/S_ROOT; clip['Hips']['translation'] = H
+        top = h[f]**3; th = 3+15*top+7*lag[f]; kn = 7+36*top+4*abs(lag[f]); ft = 52
+        for sd, sg in (('Left', 1), ('Right', -1)):
+            for b, c, ang in (('UpLeg', 'Leg', th), ('Leg', 'Foot', th-kn), ('Foot', 'ToeBase', th-kn+90-ft)):
+                W = rig.world(clip, f); r = np.radians(ang); d = _nz([sg*(0.05 if b != 'Foot' else 0.10), -np.cos(r), np.sin(r)]); set_world_delta(clip, f, sd+b, rot_between(W(sd+c)[:3, 3]-W(sd+b)[:3, 3], d), W)
+    print('  pullup body: trunk moves, knees', 180-7, '..', 180-43)
+
 # ---------- подтягивания: ладони не скользят по перекладине, внизу руки прямые ----------
 def pin_pullup(clip, N, straight=172):
     G = grips(clip, N); x = np.mean([(g['gl'][0]-g['gr'][0])/2 for g in G]); c = np.mean([(g['gl']+g['gr'])/2 for g in G], 0); T = {'Left': np.array([x, c[1], c[2]]), 'Right': np.array([-x, c[1], c[2]])}
@@ -330,10 +344,14 @@ def cross_arms(clip, N):
             if sd+b in clip: clip[sd+b]['rotation'][:] = clip[sd+b]['rotation'][0]
 
 # ---------- ладонь лежит на скамье ----------
-def palm_on_top(clip, N, sd, top, d=(0.10, 0, 1.0)):
-    """Ладонь горизонтально, вся на поверхности высотой top; кисть неподвижна."""
-    _writable(clip, N); d = _nz(d); n = np.array([0, -1.0, 0]); ld, lp = (np.array(HANDS[sd][q]) for q in ('dir', 'palm')); lp = _nz(lp-np.dot(lp, ld)*ld)
-    R = np.stack([d, n, np.cross(d, n)], 1)@np.stack([ld, lp, np.cross(ld, lp)], 1).T; w = np.mean([rig.world(clip, f)(sd+'Hand')[:3, 3] for f in range(0, N, 5)], 0)
-    keep_world(clip, 0, sd+'Hand', R); W = rig.world(clip, 0); q = skin(W, R_HAND[sd])-W(sd+'Hand')[:3, 3]; w[1] = top-np.percentile(q[:, 1], 4)
+def palm_on_top(clip, N, sd, top, x=None, d=(0.06, 0, 1.0), sink=0.004):
+    """Ладонь лежит на поверхности высотой top: основание ладони и пальцы касаются её одновременно; кисть неподвижна."""
+    _writable(clip, N); ld, lp = (np.array(HANDS[sd][q]) for q in ('dir', 'palm')); lp = _nz(lp-np.dot(lp, ld)*ld); w = np.mean([rig.world(clip, f)(sd+'Hand')[:3, 3] for f in range(0, N, 5)], 0); tilt = 0.0
+    if x is not None: w[0] = x
+    for _ in range(6):
+        dd = _nz([d[0], np.tan(np.radians(tilt)), d[2]]); n = np.array([0, -1.0, 0]); n = _nz(n-np.dot(n, dd)*dd); R = np.stack([dd, n, np.cross(dd, n)], 1)@np.stack([ld, lp, np.cross(ld, lp)], 1).T
+        keep_world(clip, 0, sd+'Hand', R); W = rig.world(clip, 0); q = skin(W, R_HAND[sd])-W(sd+'Hand')[:3, 3]; a = q[(q[:, 2] > 0.02) & (q[:, 2] < 0.085)]; b = q[q[:, 2] > 0.13]
+        ya, yb = np.percentile(a[:, 1], 6), np.percentile(b[:, 1], 6); za, zb = 0.05, b[:, 2].mean(); tilt -= np.degrees(np.arctan2(yb-ya, zb-za))*0.8
+    w[1] = top-(ya+yb)/2-sink
     for f in range(N): keep_world(clip, f, sd+'Hand', R); bend_to(clip, f, (sd+'Arm', sd+'ForeArm', sd+'Hand'), w)
-    print('  palm on bench: wrist', w.round(3), 'fingers to z %.2f' % (w[2]+q[:, 2].max()))
+    print('  palm on bench: wrist', w.round(3), 'tilt %.0f, heel %.3f fingers %.3f (top %.3f), x %.2f..%.2f, fingers to z %.2f' % (tilt, w[1]+ya, w[1]+yb, top, w[0]+q[:, 0].min(), w[0]+q[:, 0].max(), w[2]+q[:, 2].max()))
