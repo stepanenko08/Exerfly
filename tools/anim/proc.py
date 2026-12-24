@@ -188,7 +188,7 @@ def animate(name, keys, props_fn=None, hand=None, grip=False, fn=None, live=True
     for b in frames[0]:
         clip[b] = {k: np.concatenate([fr[b][k] for fr in frames]) for k in frames[0][b]}
     curl(clip, N, hand or FIST)
-    if clear: clear_hands(clip, N, dumbbells=clear == 'dumbbells')   # кисти и гантели не входят в бёдра (contact.py)
+    if clear: clear_hands(clip, N, dumbbells=clear in ('dumbbells', 'big'), pts=BDB_PTS if clear == 'big' else None)   # кисти и гантели не входят в бёдра (contact.py)
     props = props_fn(clip, N) if props_fn else []
     write(name, clip, N, props)
     if WARN: print('   ! reach exceeded', {k: (sum(1 for w in WARN if w[0] == k), max([w[1] for w in WARN if w[0] == k], default=0)) for k in ('leg', 'arm')})

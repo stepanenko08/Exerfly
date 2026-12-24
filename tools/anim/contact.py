@@ -216,7 +216,9 @@ def outside_x(V, q, sg, tol=0.012):
     for p, ids in zip(q, t.query_ball_point(q[:, 1:], tol)):
         if ids: m = max(m, (V[ids, 0]*sg).max()-p[0]*sg)
     return m
-def clear_hands(clip, N, dumbbells=False, gap=0.005, iters=7):
+_h6 = np.radians(np.arange(6)*60+30)
+BDB_PTS = np.array([[x, r*np.cos(a), r*np.sin(a)] for x in (-0.166, -0.118, -0.070, 0.070, 0.118, 0.166) for r in (0.082, 0.071) for a in np.r_[_h6, _h6+np.radians(30)]])
+def clear_hands(clip, N, dumbbells=False, gap=0.005, iters=7, pts=None):
     """Отвести руки в стороны ровно настолько, чтобы кисть (и гантель) не входили в бедро."""
     _writable(clip, N); need = {sd: np.zeros(N) for sd in ('Left', 'Right')}; base = [rig.world(clip, f) for f in range(N)]; first = {}
     B = [skin_n(W, R_THIGH) for W in base]; B = [(cKDTree(P), n) for P, n in B]      # ноги от рук не зависят
@@ -228,7 +230,7 @@ def clear_hands(clip, N, dumbbells=False, gap=0.005, iters=7):
             r = np.zeros(N)
             for f in range(N):
                 W = rig.world(clip, f); q = skin(W, R_HAND[sd])
-                if dumbbells: g = G[f]; k = sd[0].lower(); q = np.r_[q, DB_PTS@qmat(look(g['a'+k])).T+g['g'+k]]
+                if dumbbells: g = G[f]; k = sd[0].lower(); q = np.r_[q, (DB_PTS if pts is None else pts)@qmat(look(g['a'+k])).T+g['g'+k]]
                 r[f] = inside(*B[f], q)+gap
                 if r[f] > 0: r[f] = np.clip(outside_x(B[f][0].data, q, sg)+gap, 0, r[f])      # не дальше, чем нужно вбок
             if it == 0: first[sd] = r.max()-gap

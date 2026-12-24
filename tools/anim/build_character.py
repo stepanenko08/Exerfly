@@ -70,7 +70,7 @@ def sphere(g, c, r, seg=24, rings=14):
             ph = 2*np.pi*j/seg; n = np.array([np.sin(th)*np.cos(ph), np.cos(th), np.sin(th)*np.sin(ph)]); P.append(c+r*n); N.append(n)
     for i in range(rings):
         for j in range(seg):
-            a = i*(seg+1)+j; b = a+seg+1; I += [a, b, a+1, a+1, b, b+1]
+            a = i*(seg+1)+j; b = a+seg+1; I += [a, a+1, b, a+1, b+1, b]     # грани наружу
     g._add(P, N, I)
 
 # ---------- снаряды ----------
@@ -111,10 +111,39 @@ hh = Geo()
 for sg in (-1, 1): hh.cyl([sg*0.11, 0, 0], [1, 0, 0], 0.048, 0.07, seg=6)
 DB = [add_node(n, add_mesh([(mid['Chrome'], hd), (M_RUBBER, hh)])) for n in ('DumbbellL', 'DumbbellR')]
 
-# гиря: центр ручки = хват, тело ниже по -Y
-kb_b = Geo(); sphere(kb_b, [0, -0.125, 0], 0.088)
-kb_h = Geo(); kb_h.cyl([0, 0, 0], [1, 0, 0], 0.015, 0.13)
-for sg in (-1, 1): kb_h.cyl([sg*0.065, -0.045, 0], [0, 1, 0], 0.015, 0.09)
+# большие шестигранные гантели (болгарские выпады)
+def hex_head(g, x0, x1, r, bev=0.008):
+    """Шестигранник вдоль X с фасками и плоскими гранями."""
+    a = np.radians(np.arange(6)*60+30); ring = lambda x, q: np.stack([np.full(6, x), q*np.cos(a), q*np.sin(a)], 1)
+    R = [ring(x0, r-bev), ring(x0+bev, r), ring(x1-bev, r), ring(x1, r-bev)]
+    for A, B in zip(R[:-1], R[1:]):
+        for i in range(6):
+            j = (i+1) % 6; q = np.array([A[i], B[i], B[j], A[j]]); n = np.cross(q[1]-q[0], q[3]-q[0]); n /= np.linalg.norm(n); c = q.mean(0)*[0, 1, 1]
+            if n@c < 0: q = q[::-1]; n = -n
+            g._add(q, [n]*4, [0, 1, 2, 0, 2, 3])
+    for A, sg in ((R[0], -1), (R[-1], 1)): g._add(np.r_[[A.mean(0)], A], [[sg, 0, 0]]*7, sum(([0, 1+i, 1+(i+1) % 6] if sg > 0 else [0, 1+(i+1) % 6, 1+i] for i in range(6)), []))
+BDB_R, BDB_X0, BDB_X1 = 0.082, 0.066, 0.170
+bd, bh, br = Geo(), Geo(), Geo(); bd.cyl([0, 0, 0], [1, 0, 0], 0.0155, 0.15)
+for sg in (-1, 1):
+    hex_head(bh, *sorted((sg*BDB_X0, sg*BDB_X1)), BDB_R); bd.cyl([sg*(BDB_X0-0.003), 0, 0], [1, 0, 0], 0.027, 0.010)
+    br.cyl([sg*(BDB_X1+0.0006), 0, 0], [1, 0, 0], 0.040, 0.0016, seg=40)
+BDB = [add_node(n, add_mesh([(mid['Chrome'], bd), (M_RUBBER, bh), (M_FRAME, br)])) for n in ('DumbbellBigL', 'DumbbellBigR')]
+
+# гиря: центр ручки = хват, тело ниже по -Y; ручка — дужка, плавно входящая в шар
+KB_R, KB_D = 0.098, 0.146
+def sweep(g, pts, r, seg=18):
+    """Труба по плоской кривой (z = 0)."""
+    pts = np.asarray(pts, float); t = np.gradient(pts, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True); n = np.stack([-t[:, 1], t[:, 0], 0*t[:, 0]], 1); th = np.linspace(0, 2*np.pi, seg+1); P = []; N = []; I = []
+    for p, m_ in zip(pts, n):
+        for a_ in th: v = np.cos(a_)*m_+np.sin(a_)*np.array([0, 0, 1.0]); N.append(v); P.append(p+v*r)
+    for i in range(len(pts)-1):
+        for j in range(seg): a_ = i*(seg+1)+j; b_ = a_+seg+1; I += [a_, a_+1, b_, b_, a_+1, b_+1]
+    g._add(P, N, I)
+from scipy.interpolate import CubicSpline as _CS
+_kp = np.array([[0.054, -0.085], [0.074, -0.058], [0.092, -0.030], [0.086, -0.006], [0.062, 0.0], [0.030, 0.0]]); _kp = np.r_[_kp, _kp[::-1]*[-1, 1]]; _kt = np.r_[0, np.cumsum(np.linalg.norm(np.diff(_kp, axis=0), axis=1))]
+_kc = _CS(_kt, _kp)(np.linspace(0, _kt[-1], 70)); _kc = np.c_[_kc, np.zeros(70)]
+kb_b = Geo(); sphere(kb_b, [0, -KB_D, 0], KB_R, seg=48, rings=28)
+kb_h = Geo(); sweep(kb_h, _kc, 0.0155)
 KB = add_node('Kettlebell', add_mesh([(M_IRON, kb_b), (M_IRON, kb_h)]))
 
 # беговая дорожка: бег по +Z, верх полотна на DECK
@@ -359,6 +388,14 @@ def load(fname, a=0, b=None, pingpong=False):
             d[k] = np.concatenate([v, v[-2::-1]]) if pingpong else v
     return clip, (2*(b-a)-1 if pingpong else b-a)
 
+def slow_down(clip, N, k):
+    """Растянуть клип во времени в k раз (доли фаз не меняются)."""
+    M_ = int(round((N-1)*k))+1; x = np.linspace(0, N-1, M_); out = {}
+    for b, d in clip.items():
+        out[b] = {}
+        for q, v in d.items():
+            v = np.asarray(v[:N], float); v = fix_sign(v) if q == 'rotation' else v; w = _CS(np.arange(N), v)(x); out[b][q] = w/np.linalg.norm(w, axis=1, keepdims=True) if q == 'rotation' else w
+    return out, M_
 def barbell_props(G, drop=0.0):
     t = []; r = []
     for g in G:
@@ -390,6 +427,7 @@ if not PROC_ONLY:
     CLIPS = [c for c in __import__('json').loads(open('clips.json').read()) if c['name'] in os.environ.get('ONLY', c['name']).split(',')]
     for c in CLIPS:
         clip, N = load(c['file'], c.get('from', 0), c.get('to'), c.get('pingpong', False))
+        if c['name'] == 'overhead_squat': clip, N = slow_down(clip, N, 1.4)              # спокойный темп: 2,6 с вместо 1,9 с
         curl(clip, N, FIST if c['prop'] in ('barbell', 'dumbbells', 'kettlebell') else FLAT if c['name'] == 'plank' else RELAX)
         level(clip, N, shoulders=c.get('symmetric', True))
         if c['name'] in ('back_squat', 'overhead_squat', 'pistol_squat'): plant_feet(clip, N, still=0.004 if c['name'] == 'pistol_squat' else 0.006)   # стопы на полу (contact.py)

@@ -106,24 +106,42 @@ def arms_relaxed(P):
         P['elbow'+k] = np.array([sg*0.25, 0, -1.0])
         P['palm'+k] = np.array([-sg*1.0, 0, -0.15])
     return P
-def lunge_keys(front):
-    sg = 1 if front == 'L' else -1; F, B = 'foot'+front, 'foot'+('R' if front == 'L' else 'L')
-    fx, bx = sg*0.115, -sg*0.11; Hy = RP['Hips'][1]-0.006        # колени не «защёлкиваются» в стойке
-    stand = {F: (fx, 0.06, 0, 0), B: (bx, 0.06, 0, 0), 'hips': (0, Hy, 0), 'pelvis': (0, 0, 0), 'spine': (0, 0, 0), 'neck': 0, 'swing': 0}
-    return [  # (время от начала шага, поза)
-        (0.00, stand),
-        (0.30, {F: (fx, 0.34, -6, 0.08), B: (bx, 0.06, 6, 0), 'hips': (sg*0.01, Hy-0.04, 0.12), 'pelvis': (3, 0, 0), 'swing': -sg*0.10}),
-        (0.55, {F: (fx, 0.72, 0, 0), B: (bx, 0.06, 22, 0), 'hips': (sg*0.02, Hy-0.13, 0.27), 'pelvis': (6, -sg*3, 0), 'spine': (2, 0, 0), 'swing': -sg*0.06}),
-        (1.05, {F: (fx, 0.72, 0, 0), B: (bx, 0.06, 52, 0), 'hips': (sg*0.02, 0.585, 0.32), 'pelvis': (9, -sg*4, 0), 'spine': (1, 0, 0), 'neck': -6, 'swing': 0}),
-        (1.25, {F: (fx, 0.72, 0, 0), B: (bx, 0.06, 52, 0), 'hips': (sg*0.02, 0.59, 0.32)}),
-        (1.65, {F: (fx, 0.70, 4, 0), B: (bx, 0.06, 24, 0), 'hips': (sg*0.015, Hy-0.12, 0.20), 'pelvis': (5, -sg*2, 0), 'spine': (1, 0, 0), 'neck': -2}),
-        (1.95, {F: (fx, 0.32, -4, 0.07), B: (bx, 0.06, 6, 0), 'hips': (sg*0.005, Hy-0.03, 0.06), 'pelvis': (2, 0, 0), 'spine': (0, 0, 0), 'neck': 0, 'swing': sg*0.04}),
-        (2.25, stand),
-        (2.55, stand)]
-keys = []
-for i, (t, p) in enumerate(lunge_keys('L')): keys.append((t, {**p, 'toe': 8} if i == 0 else p))
-for t, p in lunge_keys('R')[1:]: keys.append((2.55+t, p))
-animate('lunge', keys, hand=RELAX, grip=True, fn=arms_relaxed, clear='hands')
+from scipy.interpolate import PchipInterpolator as _PC
+from scipy.ndimage import gaussian_filter1d as _gf
+LG_K = RP['Hips'][1]/0.9606; LG_T = 2.8                             # рост; длительность одного шага, с
+def _lg(pts, smooth=0.0):
+    """Плавная кривая по точкам (время, значение): скорость не обнуляется в каждой точке, как у обычных ключей."""
+    t, v = np.array(pts, float).T; u = np.linspace(0, LG_T, 281); y = _PC(t, v)(u)
+    if smooth: y = _gf(y, smooth/(u[1]-u[0]), mode='nearest')
+    return lambda s: float(np.interp(s, u, y))
+_Hy = RP['Hips'][1]-0.006*LG_K; _ST = 0.66*LG_K
+LG = dict(
+    y=_lg([(0, _Hy), (0.12, _Hy), (0.35, _Hy-0.018*LG_K), (0.62, _Hy-0.125*LG_K), (1.22, 0.575*LG_K), (1.32, 0.575*LG_K), (1.78, _Hy-0.175*LG_K), (2.08, _Hy-0.060*LG_K), (2.45, _Hy-0.006*LG_K), (2.65, _Hy), (LG_T, _Hy)], 0.05),
+    z=_lg([(0, 0), (0.10, 0.004), (0.35, 0.095*LG_K), (0.62, 0.235*LG_K), (1.20, 0.335*LG_K), (1.32, 0.335*LG_K), (1.78, 0.225*LG_K), (2.08, 0.085*LG_K), (2.42, 0.0), (LG_T, 0)], 0.05),
+    x=_lg([(0, 0), (0.08, 0), (0.38, -0.030), (0.62, -0.008), (1.1, 0.012), (1.35, 0.012), (1.8, -0.006), (2.15, -0.030), (2.62, 0), (LG_T, 0)], 0.05),
+    fz=_lg([(0, 0), (0.15, 0), (0.66, 1), (1.82, 1), (2.40, 0), (LG_T, 0)], 0.03),
+    fy=_lg([(0, 0), (0.16, 0), (0.42, 0.085), (0.60, 0.022), (0.70, 0), (1.80, 0), (2.08, 0.075), (2.40, 0), (LG_T, 0)], 0.045),
+    fp=_lg([(0, 0), (0.08, 0), (0.26, 14), (0.50, -8), (0.62, -11), (0.76, 0), (1.62, 0), (1.86, 14), (2.12, 8), (2.36, 5), (2.52, 0), (LG_T, 0)], 0.045),
+    heel=_lg([(0, 0), (0.25, 1), (0.60, 20), (1.20, 55), (1.33, 55), (1.80, 26), (2.10, 7), (2.40, 0), (LG_T, 0)], 0.03),
+    lean=_lg([(0, 0), (0.35, 3.0), (0.65, 5.5), (1.22, 9), (1.33, 9), (1.75, 7), (2.10, 2.5), (2.50, 0), (LG_T, 0)], 0.06),
+    yaw=_lg([(0, 0), (0.6, 4), (1.2, 5), (1.35, 5), (2.0, 2), (2.5, 0), (LG_T, 0)], 0.06),
+    arm=_lg([(0, 0), (0.15, 0.03), (0.70, 0.75), (1.25, 1), (1.40, 1), (1.95, 0.45), (2.50, 0), (LG_T, 0)], 0.09))
+def lunge_fn(P):
+    t = P['t'] % (2*LG_T); left = t < LG_T; u = t if left else t-LG_T; sg = 1 if left else -1; F, B = ('L', 'R') if left else ('R', 'L'); v = {k: f(u) for k, f in LG.items()}
+    P['foot'+F] = (sg*0.105, 0.06+_ST*v['fz'], v['fp'], v['fy']); P['foot'+B] = (-sg*0.105, 0.06, v['heel'], 0.0)
+    P.update(hips=(sg*v['x'], v['y'], v['z']), pelvis=(v['lean'], sg*v['yaw'], 0), spine=(-0.35*v['lean'], -sg*1.4*v['yaw'], 0), neck=-0.55*v['lean'], head=0, toe=7, kneeout=2)
+    Q_ = {k: x for k, x in P.items() if not k.startswith(('hand', 'grip', 'elbow', 'palm'))}
+    for _ in range(2):                                               # подошва не уходит в пол (по коже)
+        W_ = body_W(Q_)
+        for k, sd in (('L', 'Left'), ('R', 'Right')):
+            low = skin(W_, R_FOOT[sd])[:, 1].min(); f_ = list(P['foot'+k]); f_[3] += max(0, 0.0005-low); P['foot'+k] = Q_['foot'+k] = tuple(f_)
+    for k, sd, s_ in (('L', 'Left', 1), ('R', 'Right', -1)):         # руки работают навстречу ногам, локти мягко сгибаются
+        S = shoulder(P, sd); a = v['arm']*(1 if k == B else -1); fw = 30*a if a > 0 else 17*a; el = 14+(46*a if a > 0 else -10*a); fw = np.radians(fw-el*0.42+8)
+        la_, lb_ = LIMB[(sd, 'arm')]['la'], REACH-LIMB[(sd, 'arm')]['la']; q = fw+np.radians(el)
+        out = 0.17; Eb = S+la_*nz(np.array([s_*out, -np.cos(fw), np.sin(fw)])); G = Eb+lb_*nz(np.array([-s_*0.02-s_*0.10*max(a, 0), -np.cos(q), np.sin(q)]))
+        P['grip'+k] = G; P['elbow'+k] = Eb-(S+G)/2+np.array([s_*0.02, 0, -0.02]); P['palm'+k] = nz(np.array([-s_*1.0, 0.1*max(a, 0), -0.15]))
+    return P
+animate('lunge', [(0, dict(_u=0.0)), (LG_T, dict(_u=1.0)), (2*LG_T, dict(_u=0.0))], hand=RELAX, grip=True, fn=lunge_fn, clear='hands', live=True)
 
 # ---------------- жим штанги стоя ----------------
 OHP_FEET = dict(footL=(0.13, 0.06), footR=(-0.13, 0.06), toe=10)
@@ -335,14 +353,14 @@ animate('romanian_deadlift', [(0, dict(s=0)), (0.4, dict(s=0)), (1.9, dict(s=1))
         props_fn=bar_track, grip=True, fn=rdl_fn)
 
 # ---------------- становая тяга гири: гиря между стоп, спина прямая, работают ноги и таз ----------------
-KBD_FEET = dict(footL=(0.205, 0.07), footR=(-0.205, 0.07), toe=24, kneeout=10); KB_R = 0.088; KBD_HALF = 0.043; KBD_TH = 53
+KBD_FEET = dict(footL=(0.205, 0.07), footR=(-0.205, 0.07), toe=24, kneeout=10); KBD_HALF = 0.046; KBD_TH = 53
 def _kbd_trunk(s):
     th = KBD_TH*(1-s); return dict(KBD_FEET, hips=(0, 0.9, 0), pelvis=(th*0.88, 0, 0), spine=(th*0.12, 0, 0), neck=-th*0.35, head=-th*0.2)
 def _kbd_leg(P):                                                       # таз относительно тазобедренного сустава, лодыжка
     W = body_W(P); return W('LeftUpLeg')[:3, 3]-np.array(P['hips']), W('LeftFoot')[:3, 3]
 _LG = LIMB[('Left', 'leg')]; _la, _lb = _LG['la'], _LG['lb']
 def _kbd_ends():
-    L = REACH*0.985; P = _kbd_trunk(0.); y = 0.002+KB_R+0.125; dx = 0.17-KBD_HALF
+    L = REACH*0.985; P = _kbd_trunk(0.); y = 0.002+KB_R+KB_D; dx = 0.17-KBD_HALF
     P['hips'] = tuple(np.array([0, y+np.sqrt(L*L-dx*dx-0.02**2), 0.03])-mid_shoulder_rel(P)); o, A = _kbd_leg(P); v0 = np.array(P['hips'])+o-A
     P = _kbd_trunk(1.); P['hips'] = hips_for_knee(P, 'Left', 173); o, A = _kbd_leg(P); v1 = np.array(P['hips'])+o-A; return v0, v1
 KBD_V0, KBD_V1 = _kbd_ends(); _kn = lambda v: np.arccos(np.clip((_la**2+_lb**2-v@v)/(2*_la*_lb), -1, 1)); KBD_K = (_kn(KBD_V0), _kn(KBD_V1)); print('  kettlebell dl knees', np.degrees(KBD_K).round(0))
@@ -366,7 +384,7 @@ KBD_S = np.linspace(0, 1, 21); KBD_Z = np.linspace(0.01, 0.17, 21)
 for _ in range(14):                                                   # гиря идёт вплотную к телу, но не сквозь него
     nd = []
     for s_, z_ in zip(KBD_S, KBD_Z):
-        P_, b_ = kbd_pose(s_, z_); V_ = skin(body_W(P_), R_LEGS | R_TRUNK); c_ = b_-np.array([0, 0.125, 0]); d_ = V_-c_; r_ = np.linalg.norm(d_, axis=1); i_ = r_.argmin(); hh_ = V_-b_; hh_ = hh_[(np.abs(hh_[:, 0]) < 0.095) & (hh_[:, 1] < 0.08) & (hh_[:, 1] > -0.10) & (np.abs(hh_[:, 2]) < 0.12)]; nd.append(max(_kbd_arm(P_, V_, b_), max(0, KB_R+0.020-r_[i_])*1.2 if d_[i_, 2] < 0.05 or s_ > 0.3 else 0, (hh_[:, 2].max()+0.040 if len(hh_) and s_ > 0.15 else 0)))
+        P_, b_ = kbd_pose(s_, z_); V_ = skin(body_W(P_), R_LEGS | R_TRUNK); c_ = b_-np.array([0, KB_D, 0]); d_ = V_-c_; r_ = np.linalg.norm(d_, axis=1); i_ = r_.argmin(); hh_ = V_-b_; hh_ = hh_[(np.abs(hh_[:, 0]) < 0.095) & (hh_[:, 1] < 0.08) & (hh_[:, 1] > -0.10) & (np.abs(hh_[:, 2]) < 0.12)]; nd.append(max(_kbd_arm(P_, V_, b_), max(0, KB_R+0.020-r_[i_])*1.2 if d_[i_, 2] < 0.05 or s_ > 0.3 else 0, (hh_[:, 2].max()+0.040 if len(hh_) and s_ > 0.15 else 0)))
     KBD_Z = np.maximum(KBD_Z+np.array(nd), 0)
     if max(nd) < 5e-4: break
 _g = np.array([1, 3, 5, 6, 5, 3, 1])/24.; KBD_Z = np.maximum(KBD_Z, np.convolve(np.pad(KBD_Z, 3, 'edge'), _g, 'valid')); KBD_Z = np.convolve(np.pad(KBD_Z, 3, 'edge'), _g, 'valid'); print('  kettlebell dl z', KBD_Z[::4].round(3)); WARN.clear()
@@ -631,7 +649,7 @@ def bss_fn(P):
         P['elbow'+k] = np.array([sg*0.2, 0, -1.0]); P['palm'+k] = np.array([-sg*1.0, 0, 0]); P['axis'+k] = np.array([0, 0, 1.0])
     return P
 animate('bulgarian_split_squat', [(0, dict(s=0)), (0.35, dict(s=0)), (1.5, dict(s=1)), (1.7, dict(s=1)), (2.8, dict(s=0))],
-        props_fn=lambda c, N: [(FB_BSS, 'show', None)]+dumbbell_track(c, N), grip=True, fn=bss_fn, clear='dumbbells')
+        props_fn=lambda c, N: [(FB_BSS, 'show', None)]+[(BDB[DB.index(n_)], p_, v_) for n_, p_, v_ in dumbbell_track(c, N)], grip=True, fn=bss_fn, clear='big')
 
 # ---------------- ягодичный мост со штангой (hip thrust) ----------------
 HT_ZB = -0.40                                                    # центр скамьи (стоит поперёк)
@@ -950,6 +968,10 @@ def lp_legs(P, D):
         Df = Ry(12*sg)@Rx(-135); ball = A+Df@(RP[sd+'ToeBase']-RP[sd+'Foot'])
         P['foot'+k] = (ball[0], ball[2], -135, ball[1]-BALL_Y); P['toefollow'+k] = True; P['knee'+k] = np.array([sg*0.35, 0.7, -0.7])
     return P
+def _lp_grip():                                                       # рукоятка поперёк предплечья: запястье прямое
+    S = shoulder({**LP_BASE2, 'footL': (0.15, 0.6), 'footR': (-0.15, 0.6)}, 'Left'); x_ = 0.29; y_ = 0.415; L = REACH*0.955
+    G = np.array([x_, y_, S[2]+np.sqrt(L*L-(S[0]-x_)**2-(S[1]-y_)**2)]); d = nz((G-S)*[0, 1, 1]); a = nz(np.cross([1.0, 0, 0], d)); a = a if a[1] > 0 else -a; print('  leg press handle', G.round(3), a.round(2)); return G, a
+LP_G, LP_A = _lp_grip()
 def leg_press_machine():
     """Жим под 45°: два боковых рельса от пола до задней стойки, сиденье на своей опоре. Подушки — по коже персонажа."""
     fr, pad, acc, rub = Geo(), Geo(), Geo(), Geo(); H = np.array(LP_BASE2['hips'])
@@ -979,9 +1001,9 @@ def leg_press_machine():
     for sg in (-1, 1):
         rtube(fr, tb+[sg*0.10, 0, 0], [sg*0.24, 0.045, zb], 0.045, 0.045, up=(0, 0, 1), r=0.01); rbox(rub, [sg*0.25, 0.012, zb], (0.08, 0.024, 0.07), 0.01, n=3)
         rtube(fr, [sg*0.13, seat_y-0.10, H[2]-0.06], bc-LPU*0.26+LPB*0.055+[sg*0.13, 0, 0], 0.04, 0.045, r=0.01)
-        # ручки у сиденья
-        tube(fr, [sg*0.30, LP_HY, H[2]-0.08], [sg*0.30, LP_HY, H[2]+0.17], 0.015); rub.cyl([sg*0.30, LP_HY, H[2]+0.04], [0, 0, 1], 0.019, 0.13)
-        rtube(fr, [sg*0.30, LP_HY, H[2]-0.08], [sg*0.13, seat_y-0.085, H[2]-0.05], 0.03, 0.03, r=0.008)
+        # рукоятки у сиденья: наклонены вперёд, поперёк предплечья
+        m_ = np.array([sg, 1, 1.0]); g_ = LP_G*m_; b_ = g_-LP_A*0.085; tube(fr, b_, g_+LP_A*0.068, 0.0145); rub.cyl(g_+LP_A*0.005, LP_A, 0.0165, 0.125); sphere(rub, g_+LP_A*0.069, 0.0185)
+        rtube(fr, b_+LP_A*0.008, [sg*0.12, seat_y-0.085, b_[2]-0.01], 0.032, 0.032, r=0.009)
     rtube(fr, [-0.27, 0.05, zb], [0.27, 0.05, zb], 0.05, 0.05, r=0.012)
     print('  leg press: seat y %.3f back %.3f sole %.3f' % (seat_y, back, SOLE))
     machine = add_node('LegPress', add_mesh([(M_STEEL, fr), (M_PAD, pad), (M_ACCENT, acc), (M_RUBBER, rub)]))
@@ -1008,8 +1030,8 @@ def legpress_fn(P):
     P.update(LP_BASE2); P['neck'] = 24+6*s
     lp_legs(P, D)
     for k, sg in (('L', 1), ('R', -1)):
-        P['grip'+k] = np.array([sg*0.30, LP_HY, 0.04]); P['elbow'+k] = np.array([sg*0.6, 0, -1.0])
-        P['axis'+k] = np.array([0, 0, 1.0]); P['palm'+k] = np.array([-sg*1.0, 0, 0])
+        P['grip'+k] = LP_G*[sg, 1, 1]; P['elbow'+k] = np.array([sg*0.8, 0.15, -0.8])
+        P['axis'+k] = LP_A; P['palm'+k] = np.array([-sg*1.0, 0, 0])
     P['_sled'] = LPH+LP_R*(D+SOLE)+LP_OFF
     return P
 _LPK = [(0, dict(s=0)), (0.35, dict(s=0)), (1.45, dict(s=1)), (1.7, dict(s=1)), (2.6, dict(s=0))]
