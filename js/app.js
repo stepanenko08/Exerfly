@@ -155,28 +155,33 @@
     });
   }
   /* смена темы: новая тема расходится кругом от переключателя (View Transitions; старый браузер — меняется сразу) */
-  let themeAnim = null, themeWanted = null;
+  let themeAnim = null, themeCircle = null, themeWanted = null;
+  const setTheme = (theme) => { applyTheme(theme, true); animateThemeIcons(theme); };
+  // после анимации на странице должна стоять та тема, которую выбрали последним кликом
+  const settleTheme = () => { if (currentTheme() !== themeWanted) setTheme(themeWanted); };
   themeBtn.addEventListener('click', () => {
-    const next = (themeAnim ? themeWanted : currentTheme()) === 'dark' ? 'light' : 'dark';
-    themeWanted = next;
-    const change = () => { applyTheme(next, true); animateThemeIcons(next); };
-    if (!document.startViewTransition) { change(); return; }
-    // клик во время анимации: обрываем её и меняем тему сразу — вторая анимация поверх первой роняла Chrome
+    // клик во время анимации: тот же круг едет назад; вторую анимацию поверх не запускаем — на этом падал Chrome
     if (themeAnim) {
-      themeAnim.skipTransition();
-      themeAnim.updateCallbackDone.then(change);
+      themeWanted = themeWanted === 'dark' ? 'light' : 'dark';
+      if (themeCircle) themeCircle.reverse();
       return;
     }
+    const next = themeWanted = currentTheme() === 'dark' ? 'light' : 'dark';
+    if (!document.startViewTransition) { setTheme(next); return; }
     const root = document.documentElement, r = themeBtn.getBoundingClientRect();
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     const end = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
     root.classList.add('theme-anim');
-    const vt = themeAnim = document.startViewTransition(change);
-    vt.ready.then(() => root.animate(
-      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
-      { duration: 650, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'both', pseudoElement: '::view-transition-new(root)' }
-    )).catch(() => {});
-    vt.finished.finally(() => { if (themeAnim === vt) { themeAnim = null; root.classList.remove('theme-anim'); } });
+    const vt = themeAnim = document.startViewTransition(() => setTheme(next));
+    vt.ready.then(() => {
+      if (themeWanted !== next) { vt.skipTransition(); return; } // передумали ещё до старта
+      themeCircle = root.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
+        { duration: 650, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'both', pseudoElement: '::view-transition-new(root)' }
+      );
+      themeCircle.finished.then(settleTheme);
+    }).catch(() => {});
+    vt.finished.finally(() => { themeAnim = themeCircle = null; root.classList.remove('theme-anim'); settleTheme(); });
   });
   // во время анимации снимок страницы перехватывает клики: ловим клик по месту переключателя, чтобы можно было сразу вернуться
   document.addEventListener('click', (e) => {
