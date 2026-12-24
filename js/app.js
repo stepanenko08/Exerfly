@@ -117,6 +117,10 @@
     if (fav) fav.href = `assets/logo/favicon-${theme}.svg?v=2`;
   }
   /* значки переключателя: на светлую оживает только солнце, на тёмную — только луна и вокруг неё падают звёзды */
+  // звёзды и блески — в отдельном слое: во время смены темы он рисуется поверх переключателя
+  const themeFx = document.createElement('div');
+  themeFx.id = 'theme-fx'; themeFx.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(themeFx);
   function animateThemeIcons(theme) {
     themeBtn.classList.remove('go-light', 'go-dark'); void themeBtn.offsetWidth; // чтобы анимация началась заново
     themeBtn.classList.add('go-' + theme);
@@ -130,7 +134,7 @@
         s.className = 'theme-star spark sun'; s.setAttribute('aria-hidden', 'true');
         s.style.cssText = `left:${sx + x - size / 2}px;top:${sy + y - size / 2}px;width:${size}px;height:${size}px;animation-delay:${delay}ms`;
         s.addEventListener('animationend', () => s.remove());
-        document.body.appendChild(s);
+        themeFx.appendChild(s);
       });
       return;
     }
@@ -143,7 +147,7 @@
       s.className = 'theme-star'; s.setAttribute('aria-hidden', 'true');
       s.style.cssText = `left:${cx + x - size / 2}px;top:${cy + y - size / 2}px;width:${size}px;height:${size}px;animation-delay:${delay}ms;--fall:${fall}px;--drift:${drift}px`;
       s.addEventListener('animationend', () => s.remove());
-      document.body.appendChild(s);
+      themeFx.appendChild(s);
     });
     // мелкие блески вплотную к луне: мигают на месте, пока она сжимается и растёт
     [[-13, -10, 7, 0], [12, -8, 6, 140], [13, 9, 5, 280], [-12, 9, 6, 400], [1, -15, 5, 520], [-16, 0, 4, 640]].forEach(([x, y, size, delay]) => {
@@ -151,7 +155,7 @@
       s.className = 'theme-star spark'; s.setAttribute('aria-hidden', 'true');
       s.style.cssText = `left:${cx + x - size / 2}px;top:${cy + y - size / 2}px;width:${size}px;height:${size}px;animation-delay:${delay}ms`;
       s.addEventListener('animationend', () => s.remove());
-      document.body.appendChild(s);
+      themeFx.appendChild(s);
     });
   }
   /* смена темы: новая тема расходится кругом от переключателя (View Transitions; старый браузер — меняется сразу) */
@@ -163,6 +167,7 @@
     // клик во время анимации: тот же круг едет назад; вторую анимацию поверх не запускаем — на этом падал Chrome
     if (themeAnim) {
       themeWanted = themeWanted === 'dark' ? 'light' : 'dark';
+      themeBtn.setAttribute('aria-checked', String(themeWanted === 'dark')); // подсветка переезжает сразу
       if (themeCircle) themeCircle.reverse();
       return;
     }

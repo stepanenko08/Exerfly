@@ -99,18 +99,25 @@ main:focus { outline: none; }
 .theme-toggle {
   position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; align-items: center;
   width: 78px; height: 40px; padding: 4px; border-radius: 999px; border: 1px solid var(--line);
-  background: var(--surface-2); cursor: pointer; flex: none;
+  background: var(--surface-2); cursor: pointer; flex: none; transition: background-color .45s, border-color .45s;
 }
 .theme-toggle .pill-bg {
   position: absolute; top: 4px; left: 4px; width: 34px; height: 30px; border-radius: 999px;
-  background: var(--toggle-pill); transition: transform .22s ease;
+  background: var(--toggle-pill); transition: transform .45s cubic-bezier(.65, 0, .35, 1), background-color .45s;
 }
-.theme-toggle svg { position: relative; justify-self: center; width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: stroke .2s; }
+.theme-toggle svg { position: relative; justify-self: center; width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: stroke .45s; }
 .theme-toggle[aria-checked="false"] .i-sun, .theme-toggle[aria-checked="true"] .i-moon { stroke: var(--ink); }
 .theme-toggle[aria-checked="false"] .pill-bg { transform: translateX(34px); }
 /* смена темы кругом: снимки не растворяются друг в друге */
 .theme-anim::view-transition-old(root), .theme-anim::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 .theme-anim::view-transition { pointer-events: none; }
+/* переключатель и блески не входят в круг: они живые, и подсветка плавно переезжает между значками */
+#theme-fx { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
+.theme-anim .theme-toggle { view-transition-name: theme-toggle; }
+.theme-anim #theme-fx { view-transition-name: theme-fx; }
+.theme-anim::view-transition-old(theme-toggle), .theme-anim::view-transition-old(theme-fx) { display: none; }
+.theme-anim::view-transition-new(theme-toggle), .theme-anim::view-transition-new(theme-fx) { animation: none; opacity: 1; mix-blend-mode: normal; }
+.theme-anim::view-transition-group(theme-toggle), .theme-anim::view-transition-group(theme-fx) { animation: none; }
 /* на время смены темы панели непрозрачные: в снимке перехода Safari теряет размытие, и сквозь них видно карточки */
 .theme-anim .site-header, .theme-anim .toolbar, .theme-anim .tabbar { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
 /* на светлую: солнце раскручивается, лучи выстреливают; луна неподвижна */
