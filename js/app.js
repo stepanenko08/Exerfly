@@ -1184,7 +1184,7 @@
             <form id="acc-name" class="acc-form">
               <label class="fld"><span>${esc(a.name)}</span><span class="row"><input name="name" type="text" autocomplete="name" maxlength="40" value="${esc(name)}"><button type="submit" class="btn" disabled>${esc(a.save)}</button></span></label>
             </form>
-            <div class="fld"><span>${esc(a.email)}</span><p class="acc-val">${esc(u.email).replace('@', '<wbr>@')}</p>${u.google ? `<p class="acc-via">${GOOGLE_G}<span>${esc(u.password ? a.viaGoogle : a.googlePass)}</span></p>` : ''}</div>
+            <div class="fld acc-mail"><span>${esc(a.email)}</span><p class="acc-val" title="${esc(u.email)}">${esc(u.email)}</p>${u.google ? `<p class="acc-via">${GOOGLE_G}<span>${esc(u.password ? a.viaGoogle : a.googlePass)}</span></p>` : ''}</div>
             ${u.password ? `<button type="button" class="btn acc-pass" data-acc="pass">${esc(a.changePass)}</button>` : ''}
             <button type="button" class="btn acc-out" data-acc="out">${esc(a.signOut)}</button>
           </section>
@@ -1201,6 +1201,15 @@
     app.innerHTML = `<div class="wrap acc">
       <nav class="crumbs" aria-label="${esc(t.breadcrumbs)}"><a class="back" href="#"><span aria-hidden="true">←</span> ${esc(t.backToAll)}</a></nav>
       ${body}${u && ACC.api && ACC.ready ? '' : cardsBox(a, 'center acc-prefs')}</div>`;
+    const mail = app.querySelector('.acc-val');
+    if (mail) { fitMail(mail); if (window.ResizeObserver) new ResizeObserver(() => fitMail(mail)).observe(mail); if (document.fonts) document.fonts.ready.then(() => fitMail(mail)); }
+  }
+  /* email всегда в одну строку: если не помещается, шрифт чуть меньше (не мельче 10 px, дальше многоточие) */
+  function fitMail(el) {
+    el.style.fontSize = '';
+    if (el.scrollWidth <= el.clientWidth) return;
+    const base = parseFloat(getComputedStyle(el).fontSize);
+    el.style.fontSize = Math.max(10, Math.floor(base * el.clientWidth / el.scrollWidth * 10 - 1) / 10) + 'px';
   }
   /* поля формы сохраняем при перерисовке (смена языка, ошибка) */
   function keepForm(fn) {
