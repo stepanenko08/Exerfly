@@ -420,7 +420,7 @@ for name, hand in ([] if PROC_ONLY else (('pushup', FLAT), ('squat', RELAX), ('s
 if not PROC_ONLY:
     clip, N = old_clip('bench_press'); curl(clip, N, FIST); level(clip, N); align_hands(clip, N); G = grips(clip, N)
     write('bench_press', clip, N, [(BENCH, 'show', None)] + barbell_props(G))
-    clip, N = old_clip('pullup'); curl(clip, N, FIST); level(clip, N); align_hands(clip, N, [1, 0, 0]); G = grips(clip, N)
+    clip, N = old_clip('pullup'); curl(clip, N, FIST); level(clip, N); align_hands(clip, N, [1, 0, 0]); pin_pullup(clip, N); G = grips(clip, N)
     gm = np.mean([(g['gl']+g['gr'])/2 for g in G], 0)
     pb_pos = oacc(old.meshes[[n for n in old.nodes if n.name == 'PullupBar'][0].mesh].primitives[0].attributes.POSITION)
     BY = pb_pos[:, 1].max()-0.25

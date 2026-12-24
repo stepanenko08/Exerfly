@@ -279,3 +279,61 @@ def align_hands(clip, N, ax=None):
             Rh = rot_between(g, e)@wrot(W(sd+'Hand')); keep_world(clip, f, sd+'Hand', Rh); W = rig.world(clip, f)
             bend_to(clip, f, (sd+'Arm', sd+'ForeArm', sd+'Hand'), g0-(W(sd+'HandGrip')[:3, 3]-W(sd+'Hand')[:3, 3]))
     print('  hands aligned to bar, max turn %.0f°' % mx)
+
+# ---------- подтягивания: ладони не скользят по перекладине, внизу руки прямые ----------
+def pin_pullup(clip, N, straight=172):
+    G = grips(clip, N); x = np.mean([(g['gl'][0]-g['gr'][0])/2 for g in G]); c = np.mean([(g['gl']+g['gr'])/2 for g in G], 0); T = {'Left': np.array([x, c[1], c[2]]), 'Right': np.array([-x, c[1], c[2]])}
+    def elbow(f): W = rig.world(clip, f); return np.mean([np.degrees(np.arccos(np.dot(_nz(W(a+'Arm')[:3, 3]-W(a+'ForeArm')[:3, 3]), _nz(W(a+'Hand')[:3, 3]-W(a+'ForeArm')[:3, 3])))) for a in ('Left', 'Right')])
+    def pin():
+        for f in range(N):
+            for sd in T:
+                W = rig.world(clip, f); bend_to(clip, f, (sd+'Arm', sd+'ForeArm', sd+'Hand'), T[sd]-(W(sd+'HandGrip')[:3, 3]-W(sd+'Hand')[:3, 3]))
+    pin(); h0 = np.array(clip['Hips']['translation'], float); e = np.array([elbow(f) for f in range(N)]); w = np.clip((e-105)/(e.max()-105), 0, 1); w = w*w*(3-2*w); k = np.ones(13)/13; w = np.convolve(np.r_[w[-7:-1], w, w[1:7]], k, 'valid'); w /= w.max(); dy = 0.0
+    for _ in range(12):                                              # опускаем корпус, пока руки не выпрямятся
+        e_ = max(elbow(f) for f in np.argsort(-w)[:3])
+        if e_ >= straight-1: break
+        dy += 0.003; clip['Hips']['translation'] = h0.copy(); clip['Hips']['translation'][:, 1] -= w*dy/S_ROOT; pin()
+    print('  pullup: hands pinned, body lowered %.0f mm at the bottom, elbows %.0f..%.0f' % (dy*1000, min(elbow(f) for f in range(0, N, 5)), max(elbow(f) for f in range(N))))
+
+# ---------- руки скрещены на груди ----------
+def near_in(tree, n, q, lim=0.025):
+    """Глубина входа, только для точек рядом с поверхностью (без ложных срабатываний на выпуклых местах)."""
+    d, i = tree.query(q, distance_upper_bound=lim); ok = np.isfinite(d); i = i[ok]
+    return np.einsum('ij,ij->i', tree.data[i]-q[ok], n[i]).max() if ok.any() else -lim
+def cross_arms(clip, N):
+    """Ладони лежат на груди у противоположных плеч (по коже); относительно груди руки неподвижны."""
+    _writable(clip, N); W = rig.world(clip, 0); U = _nz(W('Neck')[:3, 3]-W('Spine1')[:3, 3]); X = np.array([1.0, 0, 0]); F = _nz(np.cross(X, U)); PT, nT = skin_n(W, R_TRUNK); DN = [np.zeros((0, 3)), np.zeros((0, 3))]
+    for pas, sd, sg in ((0, 'Right', -1), (0, 'Left', 1), (1, 'Right', -1), (1, 'Left', 1)):      # второй проход учитывает уже опущенное плечо другой руки
+        if sd == 'Right': DN = [np.zeros((0, 3)), np.zeros((0, 3))]
+        q0, m0 = skin_n(rig.world(clip, 0), region(('Left' if sd == 'Right' else 'Right')+'Arm')); q0, m0 = (q0, m0) if pas else (q0[:0], m0[:0]); P0 = np.r_[PT, q0, DN[0]]; n0 = np.r_[nT, m0, DN[1]]
+        d = _nz(-X*sg*0.80+U*0.52-F*(0.30 if sd == 'Right' else 0.28)); n = _nz(-F+X*sg*0.25); n = _nz(n-np.dot(n, d)*d); ld, lp = (np.array(HANDS[sd][q]) for q in ('dir', 'palm')); lp = _nz(lp-np.dot(lp, ld)*ld)
+        R = np.stack([d, n, np.cross(d, n)], 1)@np.stack([ld, lp, np.cross(ld, lp)], 1).T; So = W(('Right' if sd == 'Left' else 'Left')+'Arm')[:3, 3]
+        keep_world(clip, 0, sd+'Hand', R); W1 = rig.world(clip, 0); hq = skin(W1, R_HAND[sd])-W1(sd+'Hand')[:3, 3]; mid = hq.mean(0); tr = cKDTree(P0)
+        base = So+X*sg*0.055-U*(0.030 if sd == 'Right' else 0.060); off = 0.30
+        while off > 0.0:
+            w = base+F*off-(mid-F*np.dot(mid, F))
+            if near_in(tr, n0, hq+w) > 0.004: break
+            off -= 0.002
+        fa = region(sd+'ForeArm')
+        best = None
+        for it, pf in enumerate(np.arange(-0.1, 1.9, 0.1)):          # локоть выносим вперёд ровно настолько, чтобы предплечье не входило в грудь и в другую руку
+            bend_to(clip, 0, (sd+'Arm', sd+'ForeArm', sd+'Hand'), w, pole=-U*1.0+F*pf+X*sg*0.45); W1 = rig.world(clip, 0); q = skin(W1, fa); q = q[np.linalg.norm(q-W1(sd+'ForeArm')[:3, 3], axis=1) > 0.07]; m = near_in(tr, n0, q)
+            if best is None or m < best[0]-0.001: best = (m, pf)
+            if m < 0.008: break
+        m = best[0]; bend_to(clip, 0, (sd+'Arm', sd+'ForeArm', sd+'Hand'), w, pole=-U*1.0+F*best[1]+X*sg*0.45); W1 = rig.world(clip, 0)
+        l = _nz(W1(sd+'Hand')[:3, 3]-W1(sd+'ForeArm')[:3, 3]); nat = wrot(W1(sd+'ForeArm'))@wrot(REST(sd+'ForeArm')).T@wrot(REST(sd+'Hand')); q = mat2q(R@nat.T); q = q if q[3] >= 0 else -q
+        a = 2*np.arctan2(np.dot(q[:3], l), q[3]); a = (a+np.pi) % (2*np.pi)-np.pi; set_world_delta(clip, 0, sd+'ForeArm', qmat(np.r_[l*np.sin(a*0.3), np.cos(a*0.3)]), W1); keep_world(clip, 0, sd+'Hand', R)
+        W1 = rig.world(clip, 0); print('  arms crossed', sd, 'off %.3f forearm in %.0f mm it %d twist %.0f' % (off, m*1000, it, np.degrees(a)))
+        q1, n1 = skin_n(W1, region(sd+'ForeArm') | R_HAND[sd]); DN = [q1, n1]
+    for sd in ('Left', 'Right'):
+        for b in ('Shoulder', 'Arm', 'ForeArm', 'Hand'):
+            if sd+b in clip: clip[sd+b]['rotation'][:] = clip[sd+b]['rotation'][0]
+
+# ---------- ладонь лежит на скамье ----------
+def palm_on_top(clip, N, sd, top, d=(0.10, 0, 1.0)):
+    """Ладонь горизонтально, вся на поверхности высотой top; кисть неподвижна."""
+    _writable(clip, N); d = _nz(d); n = np.array([0, -1.0, 0]); ld, lp = (np.array(HANDS[sd][q]) for q in ('dir', 'palm')); lp = _nz(lp-np.dot(lp, ld)*ld)
+    R = np.stack([d, n, np.cross(d, n)], 1)@np.stack([ld, lp, np.cross(ld, lp)], 1).T; w = np.mean([rig.world(clip, f)(sd+'Hand')[:3, 3] for f in range(0, N, 5)], 0)
+    keep_world(clip, 0, sd+'Hand', R); W = rig.world(clip, 0); q = skin(W, R_HAND[sd])-W(sd+'Hand')[:3, 3]; w[1] = top-np.percentile(q[:, 1], 4)
+    for f in range(N): keep_world(clip, f, sd+'Hand', R); bend_to(clip, f, (sd+'Arm', sd+'ForeArm', sd+'Hand'), w)
+    print('  palm on bench: wrist', w.round(3), 'fingers to z %.2f' % (w[2]+q[:, 2].max()))
