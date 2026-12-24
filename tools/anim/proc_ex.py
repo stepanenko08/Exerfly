@@ -250,9 +250,9 @@ def incline_fn(P):
     s = P['s']; P.update(INC_BASE)
     for k, sd, sg in (('L', 'Left', 1), ('R', 'Right', -1)):
         S = shoulder(P, sd)
-        de = nz(np.array([sg*0.63, 0, 0])-U*0.70+NB*0.14)          # плечо: ~42° от корпуса, локоть чуть ниже спины
+        de = nz(np.array([sg*0.63, 0, 0])-U*0.70-NB*0.24)          # плечо: ~42° от корпуса, локоть чуть выше линии спины — внизу он согнут ~80°, не острее
         E = S+de*LIMB[(sd, 'arm')]['la']
-        bottom = E+np.array([0, LIMB[(sd, 'arm')]['lb']+0.07, 0])  # предплечье вертикально, гантель над локтем
+        bottom = E+np.array([sg*0.035, LIMB[(sd, 'arm')]['lb']+0.07, 0])  # предплечье вертикально, гантель над локтем
         top = S+np.array([0, np.sqrt((REACH*0.992)**2-(0.165-abs(S[0]))**2), 0.0]); top[0] = sg*0.165     # руки перпендикулярно полу, гантели не касаются
         g = bottom+(top-bottom)*s+np.array([sg*0.03, 0, 0])*np.sin(np.pi*s)
         P['grip'+k] = g
@@ -594,7 +594,7 @@ def fly_fn(P):
     s = P['s']; P.update(SUP)
     for k, sd, sg in (('L', 'Left', 1), ('R', 'Right', -1)):
         S = shoulder(P, sd)
-        a = np.radians(-9+82*s)                                   # от «над грудью» до уровня плеч
+        a = np.radians(-9+66*s)                                   # от «над грудью»; внизу локти на уровне плеч
         r = REACH*(0.96-0.07*s)                                    # локти мягко согнуты, внизу — сильнее
         P['grip'+k] = S+r*np.array([sg*np.sin(a), np.cos(a), 0.0])+np.array([0, 0.0, 0.05])
         P['elbow'+k] = nz(lerp((sg*1.0, 0.1, 0.1), (sg*0.15, -1.0, 0.15), s))
