@@ -1165,6 +1165,7 @@
             <label class="fld"><span>${esc(a.email)}</span><input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="120" required></label>
             ${reset ? '' : `<label class="fld"><span>${esc(a.password)}</span><span class="pw"><input name="password" type="password" autocomplete="${m === 'up' ? 'new-password' : 'current-password'}" minlength="6" maxlength="100" required ${m === 'up' ? 'aria-describedby="pw-hint"' : ''}><button type="button" class="pw-eye" data-acc="eye" aria-pressed="false" aria-label="${esc(a.show)}" title="${esc(a.show)}">${EYE}</button></span>
               ${m === 'up' ? `<small class="fld-hint" id="pw-hint">${esc(a.passHint)}</small>` : ''}</label>`}
+            ${m === 'up' ? `<label class="fld"><span>${esc(a.repeatPass)}</span><span class="pw"><input name="password2" type="password" autocomplete="new-password" maxlength="100" required><button type="button" class="pw-eye" data-acc="eye" aria-pressed="false" aria-label="${esc(a.show)}" title="${esc(a.show)}">${EYE}</button></span></label>` : ''}
             <p class="acc-err" id="acc-err" role="alert">${esc(ACC.err)}</p>
             ${ACC.sent ? `<p class="acc-ok" role="status">${esc(fill(a.resetSent, { email: ACC.sent }))}</p>` : ''}
             <button type="submit" class="btn btn-primary" ${ACC.busy ? 'disabled' : ''}>${esc(ACC.busy ? a.busy : reset ? a.resetSend : m === 'up' ? a.signUp : a.signIn)}</button>
@@ -1183,7 +1184,8 @@
             <form id="acc-name" class="acc-form">
               <label class="fld"><span>${esc(a.name)}</span><span class="row"><input name="name" type="text" autocomplete="name" maxlength="40" value="${esc(name)}"><button type="submit" class="btn" disabled>${esc(a.save)}</button></span></label>
             </form>
-            <div class="fld"><span>${esc(a.email)}</span><p class="acc-val">${esc(u.email).replace('@', '<wbr>@')}</p>${u.google ? `<p class="acc-via">${GOOGLE_G}${esc(a.viaGoogle)}</p>` : ''}</div>
+            <div class="fld"><span>${esc(a.email)}</span><p class="acc-val">${esc(u.email).replace('@', '<wbr>@')}</p>${u.google ? `<p class="acc-via">${GOOGLE_G}<span>${esc(u.password ? a.viaGoogle : a.googlePass)}</span></p>` : ''}</div>
+            ${u.password ? `<button type="button" class="btn acc-pass" data-acc="pass">${esc(a.changePass)}</button>` : ''}
             <button type="button" class="btn acc-out" data-acc="out">${esc(a.signOut)}</button>
           </section>
           ${bodyBox(a)}
@@ -1234,6 +1236,7 @@
       b.setAttribute('aria-label', show ? a.hide : a.show); b.title = show ? a.hide : a.show;
     }
     else if (act === 'out') confirmSignOut();
+    else if (act === 'pass') passDialog();
     else if (act === 'fav') { S.favOnly = true; location.hash = ''; }
     else if (act === 'reload') location.reload();
   });
@@ -1269,6 +1272,7 @@
     const m = ACC.mode, email = val('email'), pass = f.elements.password ? f.elements.password.value : '', name = val('name');
     ACC.sent = '';
     if (!email || (m !== 'reset' && !pass) || (m === 'up' && !name)) { ACC.err = a.errFill; rerenderAcc(); return; }
+    if (m === 'up' && pass !== f.elements.password2.value) { ACC.err = f.elements.password2.value ? a.errMatch : a.errFill; rerenderAcc(); return; }
     if (m === 'reset') accRun(async () => { await ACC.api.resetPassword(email, S.lang); ACC.sent = email; });
     else if (m === 'up') accRun(() => ACC.api.signUp(name, email, pass, localFav()));
     else accRun(() => ACC.api.signIn(email, pass, localFav()));
@@ -1305,6 +1309,52 @@
       const b = e.target.closest('button');
       if (b) { d.close(); if (b.value === 'yes') ACC.api.signOut().then(() => toast(a.signedOut)); }
       else if (e.target === d) d.close();
+    });
+    d.addEventListener('close', () => { window.removeEventListener('hashchange', gone); d.remove(); });
+    window.addEventListener('hashchange', gone);
+    document.body.appendChild(d);
+    d.showModal();
+  }
+  /* смена пароля (только для входа по email); мимо окна не закрывается, чтобы не потерять введённое */
+  function passDialog() {
+    if (document.querySelector('.ask')) return;
+    const a = T().acc, d = document.createElement('dialog');
+    d.className = 'ask';
+    d.setAttribute('aria-labelledby', 'ask-title');
+    const field = (name, label, ac, extra) => `<label class="fld"><span>${esc(label)}</span><span class="pw"><input name="${name}" type="password" autocomplete="${ac}" maxlength="100" ${extra || ''}><button type="button" class="pw-eye" aria-pressed="false" aria-label="${esc(a.show)}" title="${esc(a.show)}">${EYE}</button></span></label>`;
+    d.innerHTML = `<form class="ask-box" novalidate><h2 id="ask-title">${esc(a.changePass)}</h2>
+      <input type="email" autocomplete="username" value="${esc(ACC.user.email)}" hidden readonly>
+      ${field('old', a.oldPass, 'current-password', 'autofocus')}
+      ${field('new', a.newPass, 'new-password', `placeholder="${esc(a.passHint)}"`)}
+      ${field('new2', a.repeatNew, 'new-password')}
+      <p class="acc-err" role="alert"></p><p class="acc-ok" role="status" hidden></p>
+      <button type="button" class="linkbtn acc-link" data-forgot>${esc(a.forgotOld)}</button>
+      <div class="ask-btns"><button type="button" class="btn" data-no>${esc(a.outNo)}</button><button type="submit" class="btn ask-yes">${esc(a.save)}</button></div></form>`;
+    const f = d.querySelector('form'), err = d.querySelector('.acc-err'), ok = d.querySelector('.acc-ok'), save = d.querySelector('[type="submit"]'), forgot = d.querySelector('[data-forgot]');
+    const busy = on => { save.disabled = forgot.disabled = on; save.textContent = on ? a.busy : a.save; };
+    const fail = e => { console.error(e); const c = e && e.code; err.textContent = c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/invalid-login-credentials' ? a.errOld : authErr(e); busy(false); };
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const old = f.elements.old.value, next = f.elements.new.value, again = f.elements.new2.value;
+      err.textContent = ''; ok.hidden = true;
+      if (!old || !next || !again) { err.textContent = a.errFill; return; }
+      if (next.length < 6) { err.textContent = a.errWeak; return; }
+      if (next !== again) { err.textContent = a.errMatch; return; }
+      busy(true);
+      ACC.api.changePassword(old, next).then(() => { d.close(); toast(a.passChanged); }, fail);
+    });
+    const gone = () => d.close();
+    d.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-no')) d.close();
+      else if (b === forgot) {
+        const email = ACC.user.email; err.textContent = ''; busy(true);
+        ACC.api.resetPassword(email, S.lang).then(() => { ok.textContent = fill(a.resetSent, { email }); ok.hidden = false; busy(false); }, fail);
+      } else if (b.classList.contains('pw-eye')) {
+        const i = b.previousElementSibling, show = i.type === 'password';
+        i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show));
+        b.setAttribute('aria-label', show ? a.hide : a.show); b.title = show ? a.hide : a.show;
+      }
     });
     d.addEventListener('close', () => { window.removeEventListener('hashchange', gone); d.remove(); });
     window.addEventListener('hashchange', gone);

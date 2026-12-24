@@ -697,6 +697,9 @@ input[type="date"] { min-width: 0; -webkit-appearance: none; appearance: none; }
 .acc-via { margin: 2px 0 0; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .acc-via .g-logo { width: 14px; height: 14px; }
 .acc-out { justify-self: start; }
+.acc-pass { justify-self: start; align-self: flex-start; }
+.ask-box .acc-err:empty { display: none; }
+.ask-box .acc-ok, .ask-box .acc-err { margin: 0; }
 .acc-stat { margin: 0; display: flex; align-items: baseline; gap: 10px; }
 .acc-stat b { font: 800 40px/1 var(--f-display); }
 .acc-stat span { color: var(--muted); font-weight: 600; }

@@ -64,7 +64,7 @@ EXERFLY.LANG.en = {
       retry: 'Reload page', hello: 'Hi, {name}!', helloNoName: 'Hi!', profile: 'Profile',
       save: 'Save', saved: 'Saved', viaGoogle: 'Signed in with Google', favCount: 'Exercises in favorites',
       openFav: 'Open favorites', bodyTitle: 'My details', birth: 'Date of birth', height: 'Height, cm', weight: 'Weight, kg', bodyHint: 'Other users can’t see this.', cardsTitle: 'Exercise cards', cardsPhoto: 'Photos', cardsVideo: 'Videos', cardsHint: 'With photos the catalog loads faster and uses less data. Applies to this device only.',
-      signOut: 'Sign out', outAsk: 'Sign out of your account?', outNo: 'Cancel', signedOut: 'Signed out',
+      changePass: 'Change password', oldPass: 'Current password', newPass: 'New password', forgotOld: 'Forgot the current one?', passChanged: 'Password changed', errOld: 'Wrong current password.', googlePass: 'You sign in with Google, so the password is changed in your Google account', repeatPass: 'Repeat password', repeatNew: 'Repeat new password', errMatch: 'Passwords don’t match.', signOut: 'Sign out', outAsk: 'Sign out of your account?', outNo: 'Cancel', signedOut: 'Signed out',
       signedIn: 'Signed in', saveErr: 'Couldn’t save. Check your internet.', busy: 'Please wait…', show: 'Show password',
       hide: 'Hide password', errInvalid: 'Wrong email or password.', errExists: 'An account with this email already exists — try signing in.', errWeak: 'Password is too short — at least 6 characters.',
       errEmail: 'Check your email — it looks mistyped.', errMany: 'Too many attempts. Wait a couple of minutes.', errNet: 'No internet connection.', errPopup: 'Your browser blocked the Google sign-in window. Allow pop-ups for this site.',

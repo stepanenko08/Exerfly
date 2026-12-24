@@ -68,7 +68,7 @@ function emit() { if (!authReady) return; for (const cb of listeners) { try { cb
 U.onAuthStateChanged(auth, user => {
   if (unsubDoc) { unsubDoc(); unsubDoc = null; }
   clearTimeout(readyTimer);
-  current = user ? { uid: user.uid, email: user.email || '', name: user.displayName || '', google: user.providerData.some(p => p.providerId === 'google.com') } : null;
+  current = user ? { uid: user.uid, email: user.email || '', name: user.displayName || '', google: user.providerData.some(p => p.providerId === 'google.com'), password: user.providerData.some(p => p.providerId === 'password') } : null;
   data = null; authSeen = true;
   watchTraining();
   if (!user) { authReady = true; emit(); return; }
@@ -127,6 +127,12 @@ window.EXERFLY_ACCOUNT = {
   },
   resetPassword(email, lang) { auth.languageCode = lang || 'sk'; return U.sendPasswordResetEmail(auth, email); },
   signOut() { return U.signOut(auth); },
+  /* смена пароля: Firebase разрешает её только после свежей проверки текущего пароля */
+  async changePassword(oldPass, newPass) {
+    const user = auth.currentUser;
+    await U.reauthenticateWithCredential(user, U.EmailAuthProvider.credential(user.email, oldPass));
+    await U.updatePassword(user, newPass);
+  },
 
   async setName(name) {
     if (!auth.currentUser) return;
