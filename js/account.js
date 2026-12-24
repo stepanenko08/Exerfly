@@ -1,7 +1,7 @@
 /* Exerfly — личный кабинет: вход (email + пароль, Google) и данные пользователя в Firebase.
    Этот файл только связывает сайт с Firebase; всё, что видно на экране, рисует js/app.js.
-   Данные в базе: users/{uid} = { name, email, fav: [id упражнений], birth, height, weight, createdAt, updatedAt }.
-   Позже рядом: users/{uid}/presets (пресеты), users/{uid}/log (журнал). Правила базы — firestore.rules. */
+   Данные в базе: users/{uid} = { name, email, fav: [id упражнений], birth, height, weight, plan: { id, next }, createdAt, updatedAt }.
+   Рядом: users/{uid}/presets — свои программы { name, items }, users/{uid}/log — завершённые тренировки (js/programs.js). Правила базы — firestore.rules. */
 const V = '13.5.1';
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 
@@ -40,6 +40,24 @@ try {
 }
 
 const userRef = uid => F.doc(db, 'users', uid);
+const colRef = (uid, name) => F.collection(db, 'users', uid, name);
+/* программы и история читаются из базы, только когда открыт раздел «Программы» */
+let authSeen = false, trainCb = null, trainUnsub = [], train = null;
+function watchTraining() {
+  trainUnsub.forEach(f => f()); trainUnsub = [];
+  if (!trainCb) return;
+  const uid = current ? current.uid : null, got = {};
+  train = { uid, presets: [], log: [], ready: false, error: false, fresh: false };
+  trainCb({ ...train });
+  if (!uid) return;
+  const watch = (key, q) => trainUnsub.push(F.onSnapshot(q, snap => {
+    train[key] = snap.docs.map(d => ({ ...d.data(), id: d.id })); got[key] = true;
+    if (key === 'log') train.fresh = !snap.metadata.fromCache;
+    train.ready = !!(got.presets && got.log); trainCb({ ...train });
+  }, err => { console.error('Exerfly: ошибка чтения', key, err); train.error = true; trainCb({ ...train }); }));
+  watch('presets', F.query(colRef(uid, 'presets'), F.orderBy('createdAt', 'desc')));
+  watch('log', F.query(colRef(uid, 'log'), F.orderBy('finishedAt', 'desc'), F.limit(100)));
+}
 const listeners = new Set();
 let current = null, unsubDoc = null, data = null;
 /* пока Firebase не сообщил, вошла ли пользователь (и не пришли её данные), сайту ничего не отдаём — иначе на долю секунды мелькает форма входа */
@@ -51,7 +69,8 @@ U.onAuthStateChanged(auth, user => {
   if (unsubDoc) { unsubDoc(); unsubDoc = null; }
   clearTimeout(readyTimer);
   current = user ? { uid: user.uid, email: user.email || '', name: user.displayName || '', google: user.providerData.some(p => p.providerId === 'google.com') } : null;
-  data = null;
+  data = null; authSeen = true;
+  watchTraining();
   if (!user) { authReady = true; emit(); return; }
   /* запасной выход: если данные аккаунта не пришли за 3 с (нет сети) — показываем аккаунт без них */
   if (!authReady) readyTimer = setTimeout(() => { authReady = true; emit(); }, 3000);
@@ -119,6 +138,16 @@ window.EXERFLY_ACCOUNT = {
     if (!auth.currentUser) return;
     await F.setDoc(userRef(auth.currentUser.uid), { ...body, updatedAt: F.serverTimestamp() }, { merge: true });
   },
+  /* программы: createdAt — обычное число, чтобы новая программа сразу вставала на место и без сети */
+  onTraining(cb) { trainCb = cb; if (authSeen) watchTraining(); },
+  savePreset(id, p) {
+    const uid = auth.currentUser.uid, ref = id ? F.doc(db, 'users', uid, 'presets', id) : F.doc(colRef(uid, 'presets'));
+    return { id: ref.id, done: F.setDoc(ref, { ...p, ...(id ? {} : { createdAt: Date.now() }), updatedAt: Date.now() }, { merge: true }) };
+  },
+  deletePreset(id) { return F.deleteDoc(F.doc(db, 'users', auth.currentUser.uid, 'presets', id)); },
+  addLog(e) { return F.setDoc(F.doc(db, 'users', auth.currentUser.uid, 'log', e.id), e); },
+  deleteLog(id) { return F.deleteDoc(F.doc(db, 'users', auth.currentUser.uid, 'log', id)); },
+  setPlan(plan) { return F.setDoc(userRef(auth.currentUser.uid), { plan, updatedAt: F.serverTimestamp() }, { merge: true }); },
   /* избранное: добавляем/убираем по одному упражнению, чтобы два устройства не перезаписывали друг друга */
   setFav(id, on) {
     if (!auth.currentUser) return Promise.resolve();

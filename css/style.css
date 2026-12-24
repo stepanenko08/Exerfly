@@ -725,7 +725,7 @@ input[type="date"] { min-width: 0; -webkit-appearance: none; appearance: none; }
     color: var(--muted); text-decoration: none; -webkit-tap-highlight-color: transparent;
   }
   .tabbar .tab[data-nav="ex"].go .me-ico > * { animation: tab-lift .55s ease-in-out; }
-  .tabbar .tab[data-nav="account"].go .me-ico > * { animation: tab-hop .45s ease-in-out; }
+  .tabbar .tab[data-nav="programs"].go .me-ico > *, .tabbar .tab[data-nav="account"].go .me-ico > * { animation: tab-hop .45s ease-in-out; }
   @keyframes tab-lift { 0%, 100% { translate: 0 0; } 35% { translate: 0 -4px; } 55% { translate: 0 -3.4px; } 80% { translate: 0 1px; } }
   @keyframes tab-hop { 0%, 100% { translate: 0 0; } 40% { translate: 0 -2.5px; } 75% { translate: 0 .8px; } }
   .tab .me-ico { width: 23px; height: 23px; padding: 3px 14px; box-sizing: content-box; border-radius: 999px; transition: background-color .2s, color .2s; }

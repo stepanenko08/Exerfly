@@ -143,9 +143,21 @@ def plant_feet(clip, N, ramp=8, straight=0.995, still=0.006):
     print('  hips lowered up to %.0f mm' % (drop.max()*1000))
 
 # ---------- присед со штангой над головой: гриф горизонтален, руки прямые, кисть продолжает предплечье ----------
-def fix_overhead(clip, N, ext=12.0, XS=None):
+def straighten_top(clip, N, rest=2.0):
+    """В верхней точке корпус выпрямляется: в записи он остаётся наклонён вперёд."""
+    y = np.array([rig.world(clip, f)('Hips')[1, 3] for f in range(N)]); h = (y-y.min())/np.ptp(y); w = np.clip((h-0.45)/0.55, 0, 1); w = w*w*(3-2*w); mx = 0
+    for f in range(N):
+        W = rig.world(clip, f); v = W('Spine2')[:3, 3]-W('Hips')[:3, 3]; a = w[f]*(np.degrees(np.arctan2(v[2], v[1]))-rest); mx = max(mx, a)
+        if abs(a) < 0.01: continue
+        Rn = wrot(W('Neck')); half = np.radians(a)/2/2
+        for b in ('Spine', 'Spine1'): set_world_delta(clip, f, b, qmat(np.array([-np.sin(half), 0, 0, np.cos(half)])), rig.world(clip, f))
+        hq = np.radians(a*0.3)/2; keep_world(clip, f, 'Neck', qmat(np.array([-np.sin(hq), 0, 0, np.cos(hq)]))@Rn)
+    print('  overhead: top trunk straightened by %.1f°' % mx)
+def fix_overhead(clip, N, ext=12.0, XS=None, CZ=None):
     bx = np.zeros(N)
-    _writable(clip, N); G = grips(clip, N); half = np.median([np.linalg.norm(g['gl']-g['gr'])/2 for g in G]); C = np.array([(g['gl']+g['gr'])/2 for g in G])
+    _writable(clip, N)
+    if CZ is None: CZ = np.array([(g['gl']+g['gr'])[2]/2 for g in grips(clip, N)]); straighten_top(clip, N)
+    G = grips(clip, N); half = np.median([np.linalg.norm(g['gl']-g['gr'])/2 for g in G]); C = np.array([(g['gl']+g['gr'])/2 for g in G]); C[:, 2] = CZ
     n = N-1; k = np.exp(-0.5*(np.arange(-6, 7)/2.5)**2); k /= k.sum()
     C = np.array([sum(w*C[(f+i-6) % n] for i, w in enumerate(k)) for f in range(n)]+[None][:0]); C = np.r_[C, C[:1]]; sm = np.array([(g['sh'][0]) for g in G]); sm = np.array([sum(w*sm[(f+i-6) % n] for i, w in enumerate(k)) for f in range(n)]); C[:, 0] = np.r_[sm, sm[:1]]   # гриф по центру плеч
     if XS is None: print('  overhead: shoulders sway %.0f mm' % (np.ptp(sm)*1000))
@@ -182,7 +194,7 @@ def fix_overhead(clip, N, ext=12.0, XS=None):
             if f == 0: print('  overhead %s: forearm twist %.0f°' % (sd, np.degrees(a)))
         t.append([bx[f], y, C[f, 2]])
     if XS is None:                                                 # второй проход: сглаженное положение грифа по X
-        xs = np.array([sum(w*bx[(f+i-6) % n] for i, w in enumerate(k)) for f in range(n)]); print('  overhead: bar x', (xs[::8]*1000).round(0)); return fix_overhead(clip, N, ext, np.r_[xs, xs[:1]])
+        xs = np.array([sum(w*bx[(f+i-6) % n] for i, w in enumerate(k)) for f in range(n)]); print('  overhead: bar x', (xs[::8]*1000).round(0)); return fix_overhead(clip, N, ext, np.r_[xs, xs[:1]], CZ)
     ang = [np.degrees(np.arccos(np.clip(np.dot(_nz(W(a+'Arm')[:3, 3]-W(a+'ForeArm')[:3, 3]), _nz(W(a+'Hand')[:3, 3]-W(a+'ForeArm')[:3, 3])), -1, 1))) for f in range(0, N, 4) for W in [rig.world(clip, f)] for a in ('Left', 'Right')]; print('  overhead elbows', np.round(ang).astype(int).tolist())
     g = grips(clip, N); e = max(np.linalg.norm(np.cross((q['gl']+q['gr'])/2-np.array(p), X)) for q, p in zip(g, t)); print('  overhead: bar off fists %.1f mm, half grip %.2f' % (e*1000, half))
     return [(BAR, 'show', None), (BAR, 'translation', t), (BAR, 'rotation', [look(-X)]*N)]

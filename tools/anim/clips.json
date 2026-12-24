@@ -30,14 +30,6 @@
   "symmetric": false
  },
  {
-  "name": "kettlebell_deadlift",
-  "file": "Kettlebell_Swing.glb",
-  "prop": "kettlebell",
-  "from": 68,
-  "to": 103,
-  "pingpong": true
- },
- {
   "name": "overhead_squat",
   "file": "Overhead_Squat.glb",
   "prop": "barbell"
