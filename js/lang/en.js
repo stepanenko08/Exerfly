@@ -144,7 +144,7 @@ EXERFLY.LANG.en = {
       steps: ['Stand tall, dumbbells at your sides, elbows slightly bent.', 'Raise your arms out to the sides up to shoulder height.', 'Lower slowly.'],
       mistakes: ['Raising above shoulder height', 'Swinging the torso', 'Shrugging'] },
     'face-pull': { name: 'Face pull', short: 'A cable pull for the rear delts and healthy shoulders.',
-      steps: ['Set the cable at face height and grab the rope overhand.', 'Step back, arms straight.', 'Pull the rope to your face, spreading the ends apart and elbows high.', 'Return your arms forward slowly.'],
+      steps: ['Set the cable at face height and grab the rope with your palms facing each other.', 'Step back, arms straight.', 'Pull the rope to your face, spreading the ends apart and elbows high.', 'Return your arms forward slowly.'],
       mistakes: ['Too much weight', 'Pulling to the chest instead of the face'] },
     'barbell-curl': { name: 'Barbell curl', short: 'The basic biceps exercise.',
       steps: ['Stand tall holding the bar underhand at shoulder width.', 'Keep your elbows pinned to your sides.', 'Curl the bar up to your shoulders.', 'Lower slowly to straight arms.'],

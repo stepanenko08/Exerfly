@@ -28,7 +28,7 @@ def run(path,anims,skip=()):
         for f in range(0,N,3):
             W=m.rig.world(c,f); P=m.skin(W,np.ones(len(m.V),bool))
             for pr in props:
-                cs,t0,r0=cache[pr]; t=c[pr].get('translation'); r=c[pr].get('rotation'); Q=P-(t[min(f,len(t)-1)] if t is not None else np.array(t0)); Q=Q@qmat(r[min(f,len(r)-1)] if r is not None else r0)
+                cs,t0,r0=cache[pr]; t=c[pr].get('translation'); r=c[pr].get('rotation'); Q=P-(t[min(f,len(t)-1)] if t is not None else np.array(t0)); Q=Q@qmat(r[min(f,len(r)-1)] if r is not None else r0); z=c[pr].get('scale'); z=z[min(f,len(z)-1)] if z is not None else None; Q=Q/np.where(z>1e-3,z,1) if z is not None else Q
                 for ci,(eq,lo,hi,mt) in enumerate(cs):
                     s=np.where(((Q>lo)&(Q<hi)).all(1))[0]
                     if not len(s): continue

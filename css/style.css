@@ -629,7 +629,7 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .ava-dlg { width: min(360px, calc(100vw - 20px)); max-width: calc(100vw - 20px); }
 .ava-dlg .ask-box { gap: 14px; padding: 20px 18px; }
 .ava-stage { display: grid; place-items: center; min-height: 128px; }
-.ava-stage canvas { width: 220px; height: 220px; border-radius: 50%; cursor: grab; touch-action: none; }
+.ava-stage canvas { width: min(260px, 100%); height: auto; aspect-ratio: 1; border-radius: 12px; cursor: grab; touch-action: none; }
 .ava-stage canvas:active { cursor: grabbing; }
 .ava-stage canvas[hidden], .ava-zoom[hidden] { display: none; }
 .ava-zoom { display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 700; color: var(--muted); }

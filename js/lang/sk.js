@@ -144,7 +144,7 @@ EXERFLY.LANG.sk = {
       steps: ['Postav sa rovno, jednoručky pri bokoch, lakte mierne pokrčené.', 'Zdvihni ruky do strán po úroveň ramien.', 'Pomaly ich spusti.'],
       mistakes: ['Ruky nad úroveň ramien', 'Hojdanie trupom', 'Ramená sa dvíhajú k ušiam'] },
     'face-pull': { name: 'Face pull na kladke', short: 'Ťah na kladke pre zadnú deltu a zdravé ramená.',
-      steps: ['Nastav kladku na úroveň tváre, chyť lano zhora.', 'Ustúp o krok, ruky vystreté.', 'Ťahaj lano k tvári, konce roztiahni do strán a lakte hore.', 'Pomaly vráť ruky dopredu.'],
+      steps: ['Nastav kladku na úroveň tváre, chyť lano tak, aby dlane smerovali k sebe.', 'Ustúp o krok, ruky vystreté.', 'Ťahaj lano k tvári, konce roztiahni do strán a lakte hore.', 'Pomaly vráť ruky dopredu.'],
       mistakes: ['Príliš veľká váha', 'Ťah k hrudi namiesto k tvári'] },
     'barbell-curl': { name: 'Bicepsový zdvih s činkou', short: 'Základný cvik na biceps.',
       steps: ['Postav sa rovno, činku drž podhmatom na šírku ramien.', 'Lakte pritlač k telu.', 'Ohni ruky a zdvihni činku k ramenám.', 'Pomaly spusti do vystretých rúk.'],

@@ -144,7 +144,7 @@ EXERFLY.LANG.es = {
       steps: ['De pie, mancuernas a los lados y codos algo flexionados.', 'Sube los brazos hacia los lados hasta la altura de los hombros.', 'Baja despacio.'],
       mistakes: ['Subir por encima de los hombros', 'Balancear el tronco', 'Encoger los hombros'] },
     'face-pull': { name: 'Face pull', short: 'Tirón en polea para el deltoides posterior y la salud de los hombros.',
-      steps: ['Pon la polea a la altura de la cara y agarra la cuerda en prono.', 'Da un paso atrás con los brazos rectos.', 'Tira de la cuerda hacia la cara, separando los extremos y con los codos altos.', 'Devuelve los brazos al frente despacio.'],
+      steps: ['Pon la polea a la altura de la cara y agarra la cuerda con las palmas enfrentadas.', 'Da un paso atrás con los brazos rectos.', 'Tira de la cuerda hacia la cara, separando los extremos y con los codos altos.', 'Devuelve los brazos al frente despacio.'],
       mistakes: ['Demasiado peso', 'Tirar hacia el pecho en vez de hacia la cara'] },
     'barbell-curl': { name: 'Curl con barra', short: 'El ejercicio básico de bíceps.',
       steps: ['De pie, sujeta la barra en supino a la anchura de los hombros.', 'Mantén los codos pegados al cuerpo.', 'Sube la barra hasta los hombros.', 'Baja despacio hasta estirar los brazos.'],

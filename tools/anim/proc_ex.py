@@ -154,47 +154,81 @@ def lunge_bw_fn(P):                                                  # тот ж
 animate('lunge_bodyweight', [(0, dict(_u=0.0)), (LG_T, dict(_u=1.0)), (2*LG_T, dict(_u=0.0))], hand=RELAX, fn=lunge_bw_fn, clear=hands_on_hips, live=True)
 
 # ---------------- жим штанги стоя ----------------
-OHP_FEET = dict(footL=(0.13, 0.06), footR=(-0.13, 0.06), toe=10)
-OHP_GRIP = 0.27
+def arm_fk(P, k, u, l):
+    """Рука по направлениям: u — плечо (от плеча к локтю), l — предплечье; кисть и локоть получаются сами."""
+    sd = 'Left' if k == 'L' else 'Right'; Lm = LIMB[(sd, 'arm')]; u, l = nz(u), nz(l); S = shoulder(P, sd)
+    P['hand'+k] = S+Lm['la']*u+Lm['lb']*l; P['elbow'+k] = nz(u-l); P.pop('grip'+k, None); return S, u, l
+def hips_for_knee(P, side, ang):
+    """Высота таза, при которой колено ноги side согнуто на заданный угол (180 — прямая)."""
+    h = np.array(P['hips'], float); Lm = LIMB[(side, 'leg')]; a, b = Lm['la'], Lm['lb']; L = np.sqrt(a*a+b*b-2*a*b*np.cos(np.radians(ang)))
+    n = len(WARN); c, po = solve({k: v for k, v in P.items() if not k.startswith(('hand', 'grip'))}); del WARN[n:]
+    hj = rig.world(c, 0)(side+'UpLeg')[:3, 3]; f = P['foot'+side[0]]; sg = 1 if side == 'Left' else -1
+    an = np.array([f[0], BALL_Y+(f[3] if len(f) > 3 else 0), f[1]])-Ry(P.get('toe', 8)*sg)@Rx(f[2] if len(f) > 2 else 0)@(RP[side+'ToeBase']-RP[side+'Foot'])
+    h[1] += an[1]+np.sqrt(L*L-(hj[0]-an[0])**2-(hj[2]-an[2])**2)-hj[1]; return tuple(h)
+def smooth_poles(fn, sig=3.0, n=41):
+    """fn(s) → направления локтей (Л, П); сглаженная таблица, чтобы локоть не дёргался."""
+    from scipy.ndimage import gaussian_filter1d
+    S_ = np.linspace(0, 1, n); T = gaussian_filter1d(np.array([fn(q) for q in S_]), sig, axis=0, mode='nearest'); WARN.clear()
+    return lambda s: [nz([np.interp(s, S_, T[:, k, i]) for i in range(3)]) for k in (0, 1)]
+OHP_FEET = dict(footL=(0.13, 0.05), footR=(-0.13, 0.05), toe=10)
+_oS = body_W(dict(STAND, footL=(0.13, 0.05), footR=(-0.13, 0.05))); OHP_GRIP = (_oS('LeftArm')[0, 3]-_oS('RightArm')[0, 3])/2+0.110   # чуть шире плеч
+_o_lean = _PC([0, 0.12, 0.5, 0.8, 1], [0.75, 1, 0.75, 0.15, 0]); _o_head = _PC([0, 0.1, 0.45, 0.75, 1], [0.7, 1, 1, 0.15, 0])
+OHP_DC = 0.0                                                            # плечевые суставы скелета чуть разной высоты — вверху руки одинаково прямые
+def ohp_body(s):
+    """Ноги прямые; пока гриф идёт мимо лица, грудь чуть вверх и голова отведена назад, потом голова возвращается под гриф."""
+    ln, hd = float(_o_lean(s)), float(_o_head(s)); up = np.clip((s-0.45)/0.55, 0, 1); up = up*up*(3-2*up)
+    P = dict(OHP_FEET, hips=(0, 0.9, 0.012*ln), pelvis=(-1.5*ln, 0, 0), spine=(-5*ln, 0, 0), neck=-7*hd+3*up, head=-9*hd+2*up, clav=(3+13*up, 3+13*up+OHP_DC*up))
+    P['hips'] = hips_for_knee(P, 'Left', 174); return P
+def _ohp_path(n=41):
+    """Гриф: старт на верху груди под подбородком (по коже), вверх почти по прямой в ~2 см от лица, вверху — над плечами."""
+    SS = np.linspace(0, 1, n); R_HT = R_TRUNK | region('Head'); Z, Y, NEED = [], [], []; W1 = body_W(ohp_body(1.0)); S1 = (W1('LeftArm')[:3, 3]+W1('RightArm')[:3, 3])/2; dx = OHP_GRIP-W1('LeftArm')[0, 3]
+    yt = S1[1]+np.sqrt((REACH*0.9955)**2-dx**2); zt = S1[2]+0.012; W0 = body_W(ohp_body(0.0)); S0 = (W0('LeftArm')[:3, 3]+W0('RightArm')[:3, 3])/2; y0 = S0[1]+OHP_RACK
+    z0 = touch(skin(W0, R_TRUNK), [0, y0, 0], (0, 0, 1), 0.17)+0.006
+    for s in SS:
+        y = y0+(yt-y0)*s; w = np.clip((s-0.5)/0.5, 0, 1); w = w*w*(3-2*w); V = skin(body_W(ohp_body(s)), R_HT); need = touch(V, [0, y, 0], (0, 0, 1), 0.12)+0.022*min(1, s/0.08)+0.006 if y < V[:, 1].max()+0.03 else -1.0
+        Y.append(y); NEED.append(need); Z.append(max(need, z0+(zt-z0)*w))
+    z = np.array(Z); z = np.array([max(z[max(0, i-3):i+4]) for i in range(n)]); z[0] = z0; z = _gf(z, 2.2, mode='nearest'); z[0] = Z[0]; z[1] = (z[0]+z[2])/2; z[-1] = zt; z[-2] = (z[-1]+z[-3])/2
+    print('  overhead press: grip half %.3f, bar y %.3f..%.3f z %s, min face gap %.0f mm' % (OHP_GRIP, Y[0], Y[-1], z[::8].round(3), 1000*min(a_-b_ for a_, b_, q in zip(z, NEED, SS) if b_ > -1)+6)); WARN.clear()
+    return SS, np.array(Y), z
+OHP_RACK = 0.070; OHP_S, OHP_Y, OHP_Z = _ohp_path()
+def elbow_under(S, G, sg, fwd=0.012, wx=0.35):
+    """Локоть, при котором предплечье стоит почти вертикально под грифом (вид сбоку — локоть на fwd впереди грифа)."""
+    la = LIMB[('Left', 'arm')]['la']; lb = REACH-la-0.012; d = G-S; L = np.clip(np.linalg.norm(d), abs(lb-la)+1e-3, (la+lb)*0.9995); u = nz(d); ca = (la*la+L*L-lb*lb)/(2*la*L); C = S+u*la*ca; r = la*np.sqrt(max(0, 1-ca*ca))
+    e1 = nz(np.cross(u, [0, 0, 1.0])); e2 = np.cross(u, e1); T = np.radians(np.arange(0, 360, 2)); D = np.outer(np.cos(T), e1)+np.outer(np.sin(T), e2); E = C+r*D
+    c = (E[:, 2]-G[2]-fwd)**2+wx*(sg*E[:, 0]-sg*G[0])**2+0.02*(E[:, 1]-S[1]+la)**2+10*np.minimum(0, sg*E[:, 0]-abs(S[0])-0.015)**2
+    return D[c.argmin()]
+OHP_POLE = None
 def ohp_fn(P):
-    s = P['s']; P.update(**OHP_FEET)
-    face = np.sin(np.pi*np.clip(s/0.6, 0, 1))                  # гриф проходит лицо — голова уходит назад
-    under = np.clip((s-0.45)/0.55, 0, 1)                       # после лба — корпус «под гриф»
-    P.update(hips=(0, RP['Hips'][1]-0.005, -0.012*face+0.02*under), pelvis=(-2*face, 0, 0), spine=(-2*face+2*under, 0, 0),
-             neck=-12*face+4*under, head=-6*face, clav=(14*under, 14*under))
-    sh = (shoulder(P, 'Left')+shoulder(P, 'Right'))/2
-    dx = OHP_GRIP-abs(shoulder(P, 'Left')[0]-sh[0])
-    rack = sh+np.array([0, -0.02, 0.16])
-    top = sh+np.array([0, np.sqrt((REACH*0.985)**2-dx**2), 0.0])
-    y = rack[1]+(top[1]-rack[1])*s
-    z = rack[2]+(top[2]-rack[2])*ease(under)
-    bar = np.array([0, y, z])
-    P.update(gripL=bar+[OHP_GRIP, 0, 0], gripR=bar-[OHP_GRIP, 0, 0], axisL=(1, 0, 0), axisR=(1, 0, 0))
-    e = np.clip(s*1.15, 0, 1)
-    P.update(elbowL=nz(lerp((0.55, -1, 0.0), (1, 0.1, -0.25), e)), elbowR=nz(lerp((-0.55, -1, 0.0), (-1, 0.1, -0.25), e)),
-             palmL=nz(lerp((0, 0.45, 1), (0, 1, 0.3), e)), palmR=nz(lerp((0, 0.45, 1), (0, 1, 0.3), e)),
-             wristL=-30*(1-e)-8, wristR=-30*(1-e)-8)
-    for k in ('elbowL', 'elbowR', 'palmL', 'palmR'): P[k] = np.array(P[k])
+    s = P['s']; P.update(ohp_body(s)); b = np.array([0, np.interp(s, OHP_S, OHP_Y), np.interp(s, OHP_S, OHP_Z)]); e = np.clip(s/0.6, 0, 1); e = e*e*(3-2*e)
+    for i, (k, sd, sg) in enumerate((('L', 'Left', 1), ('R', 'Right', -1))):
+        P['grip'+k] = b+np.array([sg*OHP_GRIP, 0, 0]); P['axis'+k] = np.array([1.0, 0, 0]); P['palm'+k] = nz(np.array([0, 0.5, 1.0])); P['wrist'+k] = -38*(1-e)-6
+        P['elbow'+k] = OHP_POLE(s)[i] if OHP_POLE else elbow_under(shoulder(P, sd), P['grip'+k], sg)
     return P
-animate('overhead_press', [(0, dict(s=0)), (0.45, dict(s=0)), (1.25, dict(s=1)), (1.6, dict(s=1)), (2.9, dict(s=0))],
+OHP_POLE = smooth_poles(lambda q: [ohp_fn(dict(s=q))['elbow'+k] for k in 'LR'], 2.0)
+def _ohp_len():                                                         # разница выпрямления рук вверху (Л − П), м
+    P = ohp_fn(dict(STAND, s=1.0)); TW_PREV.clear(); c, _ = solve_grip(P); W = rig.world(c, 0); TW_PREV.clear(); WARN.clear()
+    return np.subtract(*[np.linalg.norm(W(q+'Hand')[:3, 3]-W(q+'Arm')[:3, 3]) for q in ('Left', 'Right')])
+for _ in range(6): OHP_DC = float(np.clip(OHP_DC-_ohp_len()/0.0026, -3, 3))
+print('  overhead press: right shoulder %.2f°, arms differ %.1f mm' % (OHP_DC, _ohp_len()*1000))
+animate('overhead_press', [(0, dict(s=0)), (0.35, dict(s=0)), (1.5, dict(s=1)), (1.7, dict(s=1)), (3.2, dict(s=0))],
         props_fn=bar_track, grip=True, fn=ohp_fn)
 
 # ---------------- махи гантелями в стороны ----------------
+LAT_FWD = 16; LAT_BEND = 14                                        # плоскость лопатки (° вперёд) и постоянный мягкий сгиб в локте
 def lateral_fn(P):
-    a = P['a']; P.update(footL=(0.12, 0.06), footR=(-0.12, 0.06), toe=8, hips=(0, RP['Hips'][1]-0.015, -0.01),
-                         pelvis=(5-1.5*a, 0, 0), spine=(4-1*a, 0, 0), neck=-5, head=-2, clav=(4*a, 4*a))
-    for k, sd, sg in (('L', 'Left', 1), ('R', 'Right', -1)):
-        S = shoulder(P, sd); r = REACH*0.94
-        ang = np.radians(10+78*a)                              # отведение: от бедра до уровня плеча
-        fwd = np.radians(20)                                   # плоскость лопатки — чуть вперёд
-        d = np.array([sg*np.sin(ang)*np.cos(fwd), -np.cos(ang), np.sin(ang)*np.sin(fwd)+0.04])
-        P['grip'+k] = S+r*nz(d)
-        P['elbow'+k] = nz(np.array([sg*0.3, 0.6*a, -1.0]))    # локоть ведёт движение, смотрит назад-вверх
-        P['palm'+k] = nz(np.array([-sg*(1-a)*1.0, -0.2-0.8*a, 0.0])); P['axis'+k] = np.array([0, 0, 1.0])
-        P['wrist'+k] = -6*a
+    a = P['a']; P.update(footL=(0.12, 0.05), footR=(-0.12, 0.05), toe=9, hips=(0, 0.9, -0.012), pelvis=(4-1.0*a, 0, 0), spine=(3-1.5*a, 0, 0), neck=-4, head=-2, clav=(6*a*a, 6*a*a))
+    P['hips'] = hips_for_knee(P, 'Left', 168)
+    th = np.radians(11+80*a); ph = np.radians(LAT_FWD*(0.25+0.75*min(1, a*1.6))); bd = np.radians(LAT_BEND-3*(1-a))
+    for k, sg in (('L', 1), ('R', -1)):
+        u = np.array([sg*np.sin(th)*np.cos(ph), -np.cos(th), np.sin(th)*np.sin(ph)])          # плечо: от бедра до уровня плеча
+        f = np.array([0, 0, 1.0])-u[2]*u; f = nz(f)                                           # сгиб — вперёд, локоть всё время смотрит назад
+        l = np.cos(bd)*u+np.sin(bd)*f; l = nz(l+np.array([0, -0.02*a, 0]))                    # кисть не выше локтя
+        _, u, l = arm_fk(P, k, u, l)
+        n = np.array([-sg*np.cos(th), -np.sin(th), 0.0]); n = nz(n-np.dot(n, l)*l)            # ладонь: внизу к бедру, вверху в пол
+        P['palm'+k] = n; x = nz(np.cross(l, n)); x = x*np.sign(x[2]); P['axis'+k] = nz(x+np.array([0, 0, 0.9]))      # гантель почти вдоль взгляда, без излома в запястье
     return P
-animate('lateral_raise', [(0, dict(a=0)), (0.35, dict(a=0)), (1.2, dict(a=1)), (1.45, dict(a=1)), (2.8, dict(a=0))],
-        props_fn=dumbbell_track, grip=True, fn=lateral_fn)
+animate('lateral_raise', [(0, dict(a=0)), (0.35, dict(a=0)), (1.45, dict(a=1)), (1.65, dict(a=1)), (3.25, dict(a=0))],
+        props_fn=dumbbell_track, fn=lateral_fn, clear='dumbbells')
 
 # ---------------- снаряды: общие детали ----------------
 def rbox(g, c, size, r, R=np.eye(3), n=6):
@@ -337,13 +371,6 @@ def clear_bar(P, bar, side_legs=('Left', 'Right'), clr=0.085):
 RDL_FEET = dict(footL=(0.12, 0.08), footR=(-0.12, 0.08), toe=8)
 RDL_TH = 70; RDL_BACK = 0.255; RDL_KNEE = (173, 143)              # наклон корпуса, отвод таза, угол в колене (стоя / внизу)
 RDL_GRIP = 0.24
-def hips_for_knee(P, side, ang):
-    """Высота таза, при которой колено ноги side согнуто на заданный угол (180 — прямая)."""
-    h = np.array(P['hips'], float); Lm = LIMB[(side, 'leg')]; a, b = Lm['la'], Lm['lb']; L = np.sqrt(a*a+b*b-2*a*b*np.cos(np.radians(ang)))
-    n = len(WARN); c, po = solve({k: v for k, v in P.items() if not k.startswith(('hand', 'grip'))}); del WARN[n:]
-    hj = rig.world(c, 0)(side+'UpLeg')[:3, 3]; f = P['foot'+side[0]]; sg = 1 if side == 'Left' else -1
-    an = np.array([f[0], BALL_Y+(f[3] if len(f) > 3 else 0), f[1]])-Ry(P.get('toe', 8)*sg)@Rx(f[2] if len(f) > 2 else 0)@(RP[side+'ToeBase']-RP[side+'Foot'])
-    h[1] += an[1]+np.sqrt(L*L-(hj[0]-an[0])**2-(hj[2]-an[2])**2)-hj[1]; return tuple(h)
 def rdl_body(s):
     th = RDL_TH*s
     P = dict(**RDL_FEET, pelvis=(th*0.9, 0, 0), spine=(th*0.1, SH_YAW, 0), neck=-th*0.35, head=-th*0.2, kneeout=4, hips=(0, 0.9, -RDL_BACK*s))
@@ -425,11 +452,6 @@ def elbow_side(S, G, F_, x):
     la = LIMB[('Left', 'arm')]['la']; lb = REACH-la; d = G-S; L = min(np.linalg.norm(d), (la+lb)*0.9995); u = nz(d); ca = np.clip((la*la+L*L-lb*lb)/(2*la*L), -1, 1); C = S+u*la*ca; rr = la*np.sqrt(1-ca*ca)
     e1 = nz(np.cross(u, [1.0, 0, 0])); e2 = np.cross(u, e1); A, B = e1[0], e2[0]; t0 = np.arctan2(B, A); dt = np.arccos(np.clip((x-C[0])/(rr*np.hypot(A, B)+1e-9), -1, 1))
     return min([np.cos(t)*e1+np.sin(t)*e2 for t in (t0-dt, t0+dt)], key=lambda q: q@F_)
-def smooth_poles(fn, sig=3.0, n=41):
-    """fn(s) → направления локтей (Л, П); сглаженная таблица, чтобы локоть не дёргался."""
-    from scipy.ndimage import gaussian_filter1d
-    S_ = np.linspace(0, 1, n); T = gaussian_filter1d(np.array([fn(q) for q in S_]), sig, axis=0, mode='nearest'); WARN.clear()
-    return lambda s: [nz([np.interp(s, S_, T[:, k, i]) for i in range(3)]) for k in (0, 1)]
 ROW_G = 0.24
 def row_body(s):
     P = dict(footL=(0.17, 0.05), footR=(-0.17, 0.05), toe=10, kneeout=6, pelvis=(56-2.5*s, 0, 0), spine=(7-1.5*s, 0, 0), neck=-26+2*s, head=-10, hips=(0, 0.8, -0.285+0.008*s))
@@ -967,30 +989,41 @@ animate('triceps_pushdown', [(0, dict(s=0)), (0.3, dict(s=0)), (1.0, dict(s=1)),
         props_fn=lambda c, N: bar_handle_props(PDBAR, c, N, TPD), fn=pushdown_fn)
 
 # ---------------- тяга каната к лицу ----------------
-FPT = cable_tower('CableTowerFP', 1.30, 1.62)
+FPT = cable_tower('CableTowerFP', 1.60, 1.74)
+FP_ROPE = 0.36                                                         # длина свободной части каната — постоянная, он не тянется
 ROPE = [dyn_cyl('RopeL', 0.014, M_RUBBER, 12), dyn_cyl('RopeR', 0.014, M_RUBBER, 12)]
 def _rope_end():                                                       # кусок каната в кулаке: ось X к большому пальцу, на конце — шишка
     g = Geo(); tube(g, [-0.062, 0, 0], [0.062, 0, 0], 0.0145); sphere(g, [-0.062, 0, 0], 0.0145); sphere(g, [0.070, 0, 0], 0.024); return g
 RHAND = {k: add_node('RopeHand'+k, add_mesh([(M_RUBBER, _rope_end())])) for k in 'LR'}
+def _rope_clip():                                                      # карабин и втулка, где канат крепится к тросу
+    g, c = Geo(), Geo(); sphere(g, [0, 0, 0], 0.020); g.cyl([0.020, 0, 0], [1, 0, 0], 0.017, 0.030); c.cyl([0.045, 0, 0], [1, 0, 0], 0.010, 0.026)
+    for q in (-1, 1): tube(c, [0.055, q*0.010, 0], [0.088, q*0.010, 0], 0.0035)
+    tube(c, [0.055, -0.010, 0], [0.055, 0.010, 0], 0.0035); tube(c, [0.088, -0.010, 0], [0.088, 0.010, 0], 0.0035); return add_node('RopeClip', add_mesh([(M_RUBBER, g), (mid['Chrome'], c)]))
+RCLIP = _rope_clip()
+def _slerp(a, b, t):
+    a, b = nz(a), nz(b); w = np.arccos(np.clip(a@b, -1, 1)); return a if w < 1e-6 else (np.sin((1-t)*w)*a+np.sin(t*w)*b)/np.sin(w)
 def facepull_fn(P):
     s = P['s']
-    P.update(footL=(0.16, 0.10), footR=(-0.16, -0.02), toe=10, kneeout=4, hips=(0, RP['Hips'][1]-0.03, -0.03-0.015*s),
-             pelvis=(-3-2*s, 0, 0), spine=(-2-3*s, 0, 0), neck=3*s, head=0, clav=(4*s, 4*s))
-    W = body_W(P); Sm = (W('LeftArm')[:3, 3]+W('RightArm')[:3, 3])/2
+    P.update(footL=(0.15, 0.13), footR=(-0.15, -0.07), toe=10, kneeout=3, hips=(0, RP['Hips'][1]-0.035, -0.012*s), pelvis=(-3-1.5*s, 0, 0), spine=(-1-3*s, 0, 0), neck=3+1*s, head=0,
+             clav=(3*s, 3*s), retract=-5+14*s)                         # в начале лопатки разведены, в конце сведены
+    r = np.clip((s-0.35)/0.65, 0, 1); r = r*r*(3-2*r)                  # сначала локти назад и в стороны, затем предплечья вверх
     for k, sg in (('L', 1), ('R', -1)):
-        a = Sm+np.array([sg*0.07, 0.03, REACH*0.93]); b = Sm+np.array([sg*0.20, 0.15, 0.22])
-        P['grip'+k] = a+(b-a)*s+np.array([sg*0.05, 0.05, 0])*np.sin(np.pi*s)
-        P['elbow'+k] = nz(lerp((sg*0.7, -0.7, -0.2), (sg*1.0, 0.1, -0.15), s))
-        P['axis'+k] = np.array([0, 1.0, 0]); P['palm'+k] = np.array([-sg*1.0, 0, 0.3])
+        u = _slerp((sg*0.02, -0.07, 1), (sg*0.94, 0.09, -0.32), s)     # локоть на уровне плеча, в конце чуть за спиной
+        m = _slerp((-sg*0.17, 0.06, 1), (-sg*0.36, 0.22, 0.92), min(1, s/0.5)); l = _slerp(m, (-sg*0.29, 0.72, 0.58), r)
+        arm_fk(P, k, u, l); l = nz(l)
+        t = _slerp((sg*0.06, 0.80, -0.55), (sg*0.42, 0.20, -0.88), s)  # большой палец: сначала вверх, в конце назад
+        P['axis'+k] = t; P['palm'+k] = nz(np.array([-sg*1.0, 0, 0.2]))
     return P
 def facepull_props(clip, N):
     G = grips(clip, N); J, ends = [], {'l': [], 'r': []}; rot = {'l': [], 'r': []}
     for g in G:
-        c = (g['gl']+g['gr'])/2; j = c+nz(FPT['pulley']-c)*0.16; J.append(j)
         for sd in 'lr': th = g['a'+sd]*(1 if sd == 'l' else HSG); ends[sd].append(g['g'+sd]-th*0.062); rot[sd].append(look(th, (0, 0, 1)))
-    return cable_props(FPT, J)+stretch(ROPE[0], J, ends['l'])+stretch(ROPE[1], J, ends['r'])+[q for sd in 'lr' for q in ((RHAND[sd.upper()], 'show', None), (RHAND[sd.upper()], 'translation', [g['g'+sd] for g in G]), (RHAND[sd.upper()], 'rotation', fix_sign(rot[sd])))]
-animate('face_pull', [(0, dict(s=0)), (0.4, dict(s=0)), (1.5, dict(s=1)), (1.85, dict(s=1)), (3.2, dict(s=0))],
-        props_fn=facepull_props, grip=True, fn=facepull_fn)
+        a, b = ends['l'][-1], ends['r'][-1]; c = (a+b)/2; J.append(c+nz(FPT['pulley']-c)*np.sqrt(max(FP_ROPE**2-(np.linalg.norm(a-b)/2)**2, 0.05**2)))
+    print('  face pull: rope half spread %.3f..%.3f, junction z %.2f..%.2f, cable %.2f..%.2f' % (min(np.linalg.norm(a-b)/2 for a, b in zip(*ends.values())), max(np.linalg.norm(a-b)/2 for a, b in zip(*ends.values())), min(j[2] for j in J), max(j[2] for j in J), min(np.linalg.norm(FPT['pulley']-j) for j in J), max(np.linalg.norm(FPT['pulley']-j) for j in J)))
+    D = [nz(FPT['pulley']-j) for j in J]
+    return [(RCLIP, 'show', None), (RCLIP, 'translation', J), (RCLIP, 'rotation', fix_sign([look(d) for d in D]))]+cable_props(FPT, [j+d*0.088 for j, d in zip(J, D)])+stretch(ROPE[0], J, ends['l'])+stretch(ROPE[1], J, ends['r'])+[q for sd in 'lr' for q in ((RHAND[sd.upper()], 'show', None), (RHAND[sd.upper()], 'translation', [g['g'+sd] for g in G]), (RHAND[sd.upper()], 'rotation', fix_sign(rot[sd])))]
+animate('face_pull', [(0, dict(s=0)), (0.4, dict(s=0)), (1.6, dict(s=1)), (1.95, dict(s=1)), (3.45, dict(s=0))],
+        props_fn=facepull_props, fn=facepull_fn)
 
 # ---------------- тяга верхнего блока ----------------
 LP_SEAT = 0.48; LP_SZ = 0.0

@@ -72,7 +72,7 @@ SIG={ # сигнал растёт = фаза усилия (выдох)
  'kettlebell_deadlift':y('Head'),'bench_press':lambda f:(f['LeftHand'][1]+f['RightHand'][1])/2,
  'incline_dumbbell_press':lambda f:(f['LeftHand'][1]+f['RightHand'][1])/2,'pullup':y('Hips'),
  'lat_pulldown':lambda f:-(f['LeftHand'][1]+f['RightHand'][1])/2,'barbell_row':lambda f:(f['LeftHand'][1]+f['RightHand'][1])/2,
- 'dumbbell_row':lambda f:max(f['LeftHand'][1],f['RightHand'][1]),'face_pull':lambda f:-(dist('LeftHand','Head')(f)+dist('RightHand','Head')(f)),
+ 'dumbbell_row':lambda f:max(f['LeftHand'][1],f['RightHand'][1]),'face_pull':lambda f:-(f['LeftHand'][2]+f['RightHand'][2]),
  'barbell_curl':lambda f:(f['LeftHand'][1]+f['RightHand'][1])/2,'dumbbell_curl':lambda f:max(f['LeftHand'][1],f['RightHand'][1]),
  'hammer_curl':lambda f:max(f['LeftHand'][1],f['RightHand'][1]),'overhead_press':lambda f:(f['LeftHand'][1]+f['RightHand'][1])/2,
  'lateral_raise':lambda f:(f['LeftHand'][1]+f['RightHand'][1])/2,'crunch':y('Head'),'dumbbell_fly':lambda f:(f['LeftHand'][1]+f['RightHand'][1])/2,

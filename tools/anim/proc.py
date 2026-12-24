@@ -155,6 +155,7 @@ HOLD = 0.1                                                  # макс. длит
 def animate(name, keys, props_fn=None, hand=None, grip=False, fn=None, live=True, clear=None):
     """keys: [(время, {параметры})]; недостающие параметры наследуются от предыдущего ключа.
     Последний ключ должен совпадать с первым (петля)."""
+    if os.environ.get('PONLY') and name not in os.environ['PONLY'].split(','): return None      # быстрая сборка: только нужные упражнения
     full = []; cur = {}
     for t, p in keys:
         cur = {**cur, **p}; full.append((t, dict(cur)))

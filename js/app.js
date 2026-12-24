@@ -1380,12 +1380,12 @@
   const meIcon = () => (ACC.user && ACC.data && ACC.data.avatar ? avaSpan(myAvatar(), 'me-ava') : ACC.user ? ME_ON : ME);
   function avaDialog() {
     if (document.querySelector('.ask')) return;
-    const a = T().acc, d = document.createElement('dialog'), st = myAvatar(), SIZE = 256;
+    const a = T().acc, d = document.createElement('dialog'), st = myAvatar(), SIZE = 256, PAD = 0, VIEW = SIZE + PAD * 2;
     let crop = null, drag = null;
     d.className = 'ask ava-dlg';
     d.setAttribute('aria-labelledby', 'ask-title');
     d.innerHTML = `<div class="ask-box"><h2 id="ask-title">${esc(a.avaTitle)}</h2>
-      <div class="ava-stage"><span class="ava huge" aria-hidden="true"></span><canvas width="${SIZE}" height="${SIZE}" tabindex="0" aria-label="${esc(a.avaDrag)}" hidden></canvas></div>
+      <div class="ava-stage"><span class="ava huge" aria-hidden="true"></span><canvas width="${VIEW}" height="${VIEW}" tabindex="0" aria-label="${esc(a.avaDrag)}" hidden></canvas></div>
       <label class="ava-zoom" hidden><span>${esc(a.avaZoom)}</span><input type="range" min="1" max="4" step="0.01" value="1"></label>
       <div class="ava-photo"><button type="button" class="btn" data-up>${esc(a.avaUpload)}</button><button type="button" class="linkbtn" data-rm>${esc(a.avaRemove)}</button><input type="file" accept="image/*" hidden></div>
       <p class="acc-err" role="alert"></p>
@@ -1400,13 +1400,29 @@
       d.querySelectorAll('[data-c]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === st.c)));
       d.querySelectorAll('[data-i]').forEach(b => b.setAttribute('aria-pressed', String(!crop && !st.p && b.dataset.i === st.i)));
     };
-    /* кадрирование: фото всегда закрывает весь квадрат, двигаем и приближаем */
+    /* кадрирование: фото всегда закрывает весь круг, двигаем и приближаем; вокруг круга видно, что обрежется */
     const draw = () => {
       const { img } = crop, k = crop.base * crop.z, w = img.naturalWidth * k, h = img.naturalHeight * k;
       crop.x = Math.min(0, Math.max(SIZE - w, crop.x)); crop.y = Math.min(0, Math.max(SIZE - h, crop.y));
-      const g = cv.getContext('2d');
-      g.fillStyle = '#fff'; g.fillRect(0, 0, SIZE, SIZE); g.imageSmoothingQuality = 'high';
-      g.drawImage(img, crop.x, crop.y, w, h);
+      const g = cv.getContext('2d'), m = VIEW / 2;
+      g.fillStyle = '#0b0c0e'; g.fillRect(0, 0, VIEW, VIEW);
+      paint(g, PAD, w, h);
+      g.beginPath(); g.rect(0, 0, VIEW, VIEW); g.arc(m, m, SIZE / 2, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(0, 0, 0, .62)'; g.fill('evenodd');
+      g.beginPath(); g.arc(m, m, SIZE / 2, 0, Math.PI * 2);
+      g.strokeStyle = 'rgba(255, 255, 255, .85)'; g.lineWidth = 2; g.stroke();
+    };
+    /* фото на белой подложке (для прозрачных PNG); at — отступ квадрата кадра от края холста */
+    const paint = (g, at, w, h) => {
+      g.fillStyle = '#fff'; g.fillRect(at + crop.x, at + crop.y, w, h); g.imageSmoothingQuality = 'high';
+      g.drawImage(crop.img, at + crop.x, at + crop.y, w, h);
+    };
+    /* в базу идёт только квадрат вокруг круга, без затемнения */
+    const cut = q => {
+      const out = document.createElement('canvas'), k = crop.base * crop.z;
+      out.width = out.height = SIZE;
+      paint(out.getContext('2d'), 0, crop.img.naturalWidth * k, crop.img.naturalHeight * k);
+      return out.toDataURL('image/jpeg', q);
     };
     const setZoom = z => {
       z = Math.min(4, Math.max(1, z));
@@ -1430,7 +1446,7 @@
     cv.addEventListener('wheel', e => { if (!crop) return; e.preventDefault(); setZoom(crop.z * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); }, { passive: false });
     const move = (dx, dy) => { crop.x += dx; crop.y += dy; draw(); };
     cv.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener('pointermove', e => { if (!drag || !crop) return; const k = SIZE / cv.clientWidth; move((e.clientX - drag[0]) * k, (e.clientY - drag[1]) * k); drag = [e.clientX, e.clientY]; });
+    cv.addEventListener('pointermove', e => { if (!drag || !crop) return; const k = VIEW / cv.clientWidth; move((e.clientX - drag[0]) * k, (e.clientY - drag[1]) * k); drag = [e.clientX, e.clientY]; });
     cv.addEventListener('pointerup', () => { drag = null; });
     cv.addEventListener('pointercancel', () => { drag = null; });
     cv.addEventListener('keydown', e => {
@@ -1447,7 +1463,7 @@
       else if (b.dataset.i != null) { st.i = b.dataset.i; st.p = ''; crop = null; show(); }
       else if (b.hasAttribute('data-no')) d.close();
       else if (b.hasAttribute('data-yes')) {
-        if (crop) { st.p = cv.toDataURL('image/jpeg', 0.85); if (st.p.length > 120000) st.p = cv.toDataURL('image/jpeg', 0.65); }
+        if (crop) { st.p = cut(0.85); if (st.p.length > 120000) st.p = cut(0.65); }
         const next = AV.clean(st);
         /* ответа сервера не ждём: без сети изменение уйдёт позже */
         ACC.api.setAvatar(next).catch(() => toast(a.saveErr));
