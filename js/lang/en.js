@@ -1,7 +1,7 @@
 EXERFLY.LANG.en = {
   name: 'English', short: 'EN', locale: 'en',
   ui: {
-    navExercises: 'Exercises', navPrograms: 'Programs', navQuiz: 'Workout finder', navProfile: 'Profile', tabQuiz: 'Finder', soon: 'soon',
+    navExercises: 'Exercises', navPrograms: 'Programs', navQuiz: 'Quick workout', navProfile: 'Profile', tabQuiz: 'Quick', soon: 'soon',
     heroEyebrow: 'Exercise library', heroTitle: 'Train right. See what works.',
     heroLead: 'Technique, target muscles and recommended sets for popular gym and home exercises.',
     statGroups: 'muscle groups', stat3d: 'with 3D animation',
@@ -28,7 +28,7 @@ EXERFLY.LANG.en = {
       delAsk: 'Delete “{name}”?', approx: '≈ {n} min', planPick: 'Choose plan', planOn: 'Your plan', planOff: 'Cancel plan',
       planHint: 'Workouts go in order. The site remembers which one is next.', next: 'Next workout', day: 'Day {n}', activeTitle: 'Unfinished workout', activeAsk: 'You have an unfinished workout',
       resume: 'Resume', startNew: 'Start new without saving this one', noActive: 'No active workout right now', name: 'Name', namePh: 'For example, Leg day',
-      add: 'Add exercise', up: 'Move up', down: 'Move down', remove: 'Remove', restSec: 'Rest, s',
+      add: 'Add exercise', up: 'Move up', down: 'Move down', remove: 'Remove', drag: 'Drag to reorder', restSec: 'Rest, s',
       secs: 'Seconds', mins: 'Minutes', limit: 'No more than 20 exercises', done: 'Done', errName: 'Enter a program name.',
       errItems: 'Add at least one exercise.', errReps: 'Enter how many you did', notFound: 'Program not found', finish: 'Finish', finishAsk: 'Finish the workout?',
       discard: 'Delete without saving', discardAsk: 'End without saving?', noSets: 'No sets are marked, so there is nothing to save.', left: 'Sets done: {a} of {b}', goOn: 'Keep going',

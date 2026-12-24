@@ -1,7 +1,7 @@
 EXERFLY.LANG.es = {
   name: 'Español', short: 'ES', locale: 'es',
   ui: {
-    navExercises: 'Ejercicios', navPrograms: 'Programas', navQuiz: 'Elegir entreno', navProfile: 'Perfil', tabQuiz: 'Elegir', soon: 'pronto',
+    navExercises: 'Ejercicios', navPrograms: 'Programas', navQuiz: 'Entreno rápido', navProfile: 'Perfil', tabQuiz: 'Rápido', soon: 'pronto',
     heroEyebrow: 'Catálogo de ejercicios', heroTitle: 'Entrena bien. Mira qué trabajas.',
     heroLead: 'Técnica, músculos trabajados y series recomendadas para ejercicios populares de gimnasio y en casa.',
     statGroups: 'grupos musculares', stat3d: 'con animación 3D',
@@ -28,7 +28,7 @@ EXERFLY.LANG.es = {
       delAsk: '¿Eliminar «{name}»?', approx: '≈ {n} min', planPick: 'Elegir plan', planOn: 'Tu plan', planOff: 'Cancelar plan',
       planHint: 'Los entrenamientos van en orden. El sitio recuerda cuál es el siguiente.', next: 'Siguiente entrenamiento', day: 'Día {n}', activeTitle: 'Entrenamiento sin terminar', activeAsk: 'Tienes un entrenamiento sin terminar',
       resume: 'Continuar', startNew: 'Empezar otro sin guardar este', noActive: 'Ahora no hay ningún entrenamiento activo', name: 'Nombre', namePh: 'Por ejemplo, Día de piernas',
-      add: 'Añadir ejercicio', up: 'Subir', down: 'Bajar', remove: 'Quitar', restSec: 'Descanso, s',
+      add: 'Añadir ejercicio', up: 'Subir', down: 'Bajar', remove: 'Quitar', drag: 'Arrastrar', restSec: 'Descanso, s',
       secs: 'Segundos', mins: 'Minutos', limit: 'No más de 20 ejercicios', done: 'Listo', errName: 'Escribe el nombre del programa.',
       errItems: 'Añade al menos un ejercicio.', errReps: 'Indica cuántas has hecho', notFound: 'Programa no encontrado', finish: 'Terminar', finishAsk: '¿Terminar el entrenamiento?',
       discard: 'Eliminar sin guardar', discardAsk: '¿Salir sin guardar?', noSets: 'No hay ninguna serie marcada, no hay nada que guardar.', left: 'Series hechas: {a} de {b}', goOn: 'Seguir',

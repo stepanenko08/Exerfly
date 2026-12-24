@@ -1,7 +1,7 @@
 EXERFLY.LANG.sk = {
   name: 'Slovenčina', short: 'SK', locale: 'sk',
   ui: {
-    navExercises: 'Cviky', navPrograms: 'Programy', navQuiz: 'Výber tréningu', navProfile: 'Profil', tabQuiz: 'Výber', soon: 'čoskoro',
+    navExercises: 'Cviky', navPrograms: 'Programy', navQuiz: 'Rýchly tréning', navProfile: 'Profil', tabQuiz: 'Rýchly', soon: 'čoskoro',
     heroEyebrow: 'Katalóg cvikov', heroTitle: 'Cvič správne. Vidíš, čo pracuje.',
     heroLead: 'Technika, zapojené svaly a odporúčané série pre populárne cviky v posilňovni aj doma.',
     statGroups: 'svalových skupín', stat3d: 's 3D animáciou',
@@ -28,7 +28,7 @@ EXERFLY.LANG.sk = {
       delAsk: 'Odstrániť „{name}“?', approx: '≈ {n} min', planPick: 'Vybrať plán', planOn: 'Tvoj plán', planOff: 'Zrušiť plán',
       planHint: 'Tréningy idú po poradí. Stránka si pamätá, ktorý nasleduje.', next: 'Nasledujúci tréning', day: 'Deň {n}', activeTitle: 'Nedokončený tréning', activeAsk: 'Máš nedokončený tréning',
       resume: 'Pokračovať', startNew: 'Začať nový bez uloženia tohto', noActive: 'Teraz neprebieha žiadny tréning', name: 'Názov', namePh: 'Napríklad Deň nôh',
-      add: 'Pridať cvik', up: 'Vyššie', down: 'Nižšie', remove: 'Odobrať', restSec: 'Pauza, s',
+      add: 'Pridať cvik', up: 'Vyššie', down: 'Nižšie', remove: 'Odobrať', drag: 'Presunúť', restSec: 'Pauza, s',
       secs: 'Sekundy', mins: 'Minúty', limit: 'Najviac 20 cvikov', done: 'Hotovo', errName: 'Zadaj názov programu.',
       errItems: 'Pridaj aspoň jeden cvik.', errReps: 'Zadaj, koľko sa ti podarilo', notFound: 'Program sa nenašiel', finish: 'Ukončiť', finishAsk: 'Ukončiť tréning?',
       discard: 'Odstrániť bez uloženia', discardAsk: 'Skončiť bez uloženia?', noSets: 'Nie je označená žiadna séria, nie je čo uložiť.', left: 'Hotové série: {a} z {b}', goOn: 'Pokračovať',

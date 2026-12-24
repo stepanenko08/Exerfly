@@ -108,6 +108,14 @@
 .p-e-head { display: flex; align-items: center; gap: 12px; }
 .p-e-head b { flex: 1; min-width: 0; line-height: 1.25; }
 .p-e-head .p-thumb { width: 72px; height: 54px; }
+.p-drag { flex: none; width: 34px; height: 44px; margin-right: -4px; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.p-drag svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.p-drag:hover, .p-drag:focus-visible { color: var(--ink); background: var(--surface-2); }
+.p-sorting { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+.p-sorting > li:not(.p-dragging) { transition: transform .18s ease; }
+.p-edit > .box.p-dragging { position: relative; z-index: 5; border-color: var(--ink); box-shadow: 0 14px 34px rgba(0, 0, 0, .35); }
+.p-dragging .p-drag { cursor: grabbing; color: var(--ink); }
+@media (max-width: 639px) { .p-e-btns .p-mv { display: none; } }
 .p-e-btns { display: flex; gap: 4px; }
 .p-e-btns button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--surface-2); font-size: 17px; font-weight: 700; cursor: pointer; }
 .p-e-btns button:disabled { opacity: .35; cursor: default; }

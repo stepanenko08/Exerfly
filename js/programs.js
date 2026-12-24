@@ -247,14 +247,60 @@ window.EXERFLY_PROGRAMS = function (C) {
     const last = draft.items.length - 1;
     const f = (i, k, label, v, min, max, step, ph) => `<label><span>${esc(label)}</span><input type="number" inputmode="numeric" data-i="${i}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${v == null ? '' : v}" ${ph ? `placeholder="${esc(ph)}"` : ''}></label>`;
     box.innerHTML = draft.items.map((it, i) => { const ex = byId[it.ex], nm = exText(ex).name; return `<li class="box">
-      <div class="p-e-head">${thumb(it.ex)}<b>${esc(nm)}</b><span class="p-e-btns">
-        <button type="button" data-p="up" data-i="${i}" ${i ? '' : 'disabled'} aria-label="${esc(t.up)}: ${esc(nm)}" title="${esc(t.up)}">↑</button>
-        <button type="button" data-p="down" data-i="${i}" ${i < last ? '' : 'disabled'} aria-label="${esc(t.down)}: ${esc(nm)}" title="${esc(t.down)}">↓</button>
+      <div class="p-e-head"><button type="button" class="p-drag" data-i="${i}" aria-label="${esc(t.drag)}: ${esc(nm)}" title="${esc(t.drag)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>${thumb(it.ex)}<b>${esc(nm)}</b><span class="p-e-btns">
+        <button type="button" class="p-mv" data-p="up" data-i="${i}" ${i ? '' : 'disabled'} aria-label="${esc(t.up)}: ${esc(nm)}" title="${esc(t.up)}">↑</button>
+        <button type="button" class="p-mv" data-p="down" data-i="${i}" ${i < last ? '' : 'disabled'} aria-label="${esc(t.down)}: ${esc(nm)}" title="${esc(t.down)}">↓</button>
         <button type="button" data-p="rm" data-i="${i}" aria-label="${esc(t.remove)}: ${esc(nm)}" title="${esc(t.remove)}">×</button></span></div>
       <div class="p-e-nums">${f(i, 'sets', T().sets, it.sets, 1, 10, 1)}${f(i, 'reps', repsLabel(ex), it.reps, 1, 300, 1, ex.repsType === 'max' ? T().max : '')}${f(i, 'rest', t.restSec, it.rest, 0, 600, 5)}</div></li>`; }).join('');
     editSum();
   }
   const editSum = () => { const el = document.getElementById('p-sum'); if (el) el.textContent = draft.items.length ? meta(cleanItems(draft.items)) : ''; };
+  /* перетаскивание упражнений за три полоски: мышью, пальцем или стрелками с клавиатуры */
+  let drag = null;
+  function moveItem(from, to) {
+    if (to === from || to < 0 || to >= draft.items.length) return;
+    draft.items.splice(to, 0, draft.items.splice(from, 1)[0]); editItems();
+    const h = app.querySelector(`.p-drag[data-i="${to}"]`); if (h) h.focus({ preventScroll: true });
+  }
+  function dragMove() {
+    const { li, lis, from } = drag, last = lis[lis.length - 1];
+    const dy = Math.max(lis[0].offsetTop - li.offsetTop, Math.min(last.offsetTop + last.offsetHeight - li.offsetTop - li.offsetHeight, drag.y + scrollY - drag.start));
+    const step = li.offsetHeight + (parseFloat(getComputedStyle(li.parentNode).rowGap) || 0);
+    const top = li.offsetTop + dy, bottom = top + li.offsetHeight;
+    const to = lis.filter((x, j) => { const c = x.offsetTop + x.offsetHeight / 2; return j < from ? c <= top : j > from && c < bottom; }).length;
+    drag.to = to; li.style.transform = `translateY(${dy}px)`;
+    lis.forEach((x, j) => { if (x !== li) x.style.transform = j > from && j <= to ? `translateY(${-step}px)` : j < from && j >= to ? `translateY(${step}px)` : ''; });
+  }
+  function dragScroll() {
+    if (!drag) return;
+    if (!drag.li.isConnected) return dragEnd(false);
+    const edge = 110, v = drag.y < edge ? drag.y - edge : drag.y > innerHeight - edge ? drag.y - (innerHeight - edge) : 0;
+    const list = drag.li.parentNode.getBoundingClientRect();
+    if (drag.moved && (v < 0 ? list.top < edge : v > 0 && list.bottom > innerHeight - edge)) { const was = scrollY; window.scrollBy({ top: Math.round(v / 6), behavior: 'instant' }); if (scrollY !== was) dragMove(); }
+    drag.raf = requestAnimationFrame(dragScroll);
+  }
+  function dragEnd(save) {
+    if (!drag) return;
+    const { li, lis, from, to, raf } = drag; drag = null; cancelAnimationFrame(raf);
+    lis.forEach(x => { x.style.transform = ''; }); li.classList.remove('p-dragging'); li.parentNode && li.parentNode.classList.remove('p-sorting');
+    if (save && li.isConnected && draft) moveItem(from, to);
+  }
+  app.addEventListener('pointerdown', e => {
+    const h = e.target.closest('.p-drag'); if (!h || drag || e.button) return;
+    e.preventDefault();
+    const li = h.closest('li'), lis = [...li.parentNode.children], from = lis.indexOf(li);
+    drag = { li, lis, from, to: from, id: e.pointerId, y: e.clientY, start: e.clientY + scrollY, moved: false };
+    li.classList.add('p-dragging'); li.parentNode.classList.add('p-sorting');
+    drag.raf = requestAnimationFrame(dragScroll);
+  });
+  addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; drag.y = e.clientY; if (Math.abs(e.clientY + scrollY - drag.start) > 3) drag.moved = true; dragMove(); });
+  addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) dragEnd(true); });
+  addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) dragEnd(false); });
+  app.addEventListener('keydown', e => {
+    const h = e.target.closest('.p-drag'); if (!h || !draft || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault(); e.stopPropagation(); moveItem(+h.dataset.i, +h.dataset.i + (e.key === 'ArrowUp' ? -1 : 1));
+  });
+  addEventListener('keydown', e => { if (drag && e.key === 'Escape') dragEnd(false); });
   /* выбор упражнений: поиск + группы, нажатие добавляет или убирает */
   function picker() {
     const t = P(), d = document.createElement('dialog'); let g = '', q = '';
