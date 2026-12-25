@@ -12,8 +12,8 @@ for fn in sys.argv[1].split(','):
             if a=='bicycle_crunch':
                 kl=m.skin(W,m.reg('LeftLeg','LeftUpLeg')); kr=m.skin(W,m.reg('RightLeg','RightUpLeg')); el=m.skin(W,R['armL']); er=m.skin(W,R['armR'])
                 r['eR-kL']=cKDTree(kl).query(er)[0].min()*1000; r['eL-kR']=cKDTree(kr).query(el)[0].min()*1000
-            if a=='plank': s_=(p('LeftArm')+p('RightArm'))/2; h=(p('LeftUpLeg')+p('RightUpLeg'))/2; k=(p('LeftFoot')+p('RightFoot'))/2; r['line']=ang(s_,h,k); r['sh-wr z']=(s_[2]-p('LeftHand')[2])*1000; r['elb']=ang(p('LeftArm'),p('LeftForeArm'),p('LeftHand'))
-            if a=='hanging_leg_raise': r={'elb':ang(p('LeftArm'),p('LeftForeArm'),p('LeftHand')),'knee':ang(p('LeftUpLeg'),p('LeftLeg'),p('LeftFoot')),'foot y':m.skin(W,R['footL'])[:,1].min()*1000,'back z':m.skin(W,m.reg('Hips','Spine','Spine1','Spine2'))[:,2].min()*1000,'grip':np.linalg.norm(np.mean([p('LeftHandGrip')],0)[1:]-[2.32,0])*1000}
+            if a.startswith('plank'): s_=(p('LeftArm')+p('RightArm'))/2; h=(p('LeftUpLeg')+p('RightUpLeg'))/2; k=(p('LeftFoot')+p('RightFoot'))/2; r['line']=ang(s_,h,k); r['sh-wr z']=(s_[2]-p('LeftHand')[2])*1000; r['elb']=ang(p('LeftArm'),p('LeftForeArm'),p('LeftHand'))
+            if a in('hanging_leg_raise','pullup'): r={'elb':ang(p('LeftArm'),p('LeftForeArm'),p('LeftHand')),'knee':ang(p('LeftUpLeg'),p('LeftLeg'),p('LeftFoot')),'foot y':m.skin(W,R['footL'])[:,1].min()*1000,'back z':m.skin(W,m.reg('Hips','Spine','Spine1','Spine2'))[:,2].min()*1000,'grip':np.linalg.norm(np.mean([p('LeftHandGrip')],0)[1:]-[2.32,0])*1000}
             rows.append((f,r))
         ks=list(rows[0][1]); print('   f '+' '.join('%7s'%k for k in ks))
         for f,r in rows: print('%4d '%f+' '.join('%7.0f'%r[k] for k in ks))

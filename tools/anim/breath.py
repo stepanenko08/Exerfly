@@ -81,7 +81,7 @@ SIG={ # сигнал растёт = фаза усилия (выдох)
  'leg_press':lambda f:dist('Hips','LeftFoot')(f)+dist('Hips','RightFoot')(f),'back_extension':y('Head'),
  'clean_and_jerk':lambda f:(f['LeftHand'][1]+f['RightHand'][1])/2,
 }
-STEADY=['treadmill_run','plank','bicycle_crunch']
+STEADY=['treadmill_run','plank','plank_forearm','bicycle_crunch']
 res={}
 for name,d in out.items():
     if name in STEADY: res[name]='s'; continue

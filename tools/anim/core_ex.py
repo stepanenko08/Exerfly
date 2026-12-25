@@ -85,6 +85,33 @@ def plank_fn(P):
     return P
 animate('plank', [(0, dict(s=0)), (PL_T, dict(s=1))], props_fn=lambda c, N: [(MATW, 'show', None)], hand=FLAT, fn=plank_fn, clear=pl_palms)
 
+# ---------------- планка на предплечьях ----------------
+PF_X = PL_HX; PF_LB = LIMB[('Left', 'arm')]['lb']; PF_LA = LIMB[('Left', 'arm')]['la']; PF_E = {'L': MW_T+0.045, 'R': MW_T+0.045}; PF_W = {'L': MW_T+0.035, 'R': MW_T+0.035}
+PF_FOREARM = {sd: region(sd+'ForeArm') for sd in ('Left', 'Right')}; PF_DZ = 0.0
+def pf_body(phi): P = pl_body(phi); P['live'] = 0.3; P['spine'] = (3.0, SH_YAW, 0); P['hips'] = np.array(P['hips'], float)+[0, 0, PF_DZ]; P.update({'foot'+k: (P['foot'+k][0], P['foot'+k][1]+PF_DZ)+tuple(P['foot'+k][2:]) for k in 'LR'}); return P
+def pf_arms(P):
+    """Локти под плечами, предплечья лежат на коврике параллельно, ладони вниз."""
+    for k, sg in (('L', 1), ('R', -1)):
+        E = np.array([sg*PF_X, PF_E[k], PF_EZ]); dy = PF_W[k]-PF_E[k]; P['hand'+k] = E+np.array([0, dy, np.sqrt(PF_LB**2-dy**2)]); P['elbow'+k] = nz(np.array([0, -1.0, -0.9])); P['palm'+k] = np.array([0, -1.0, 0])
+    return P
+def pf_palms(clip, N):
+    for sd, sg in (('Left', 1), ('Right', -1)):
+        palm_on_top(clip, N, sd, MW_T, x=sg*PF_X, d=(0, 0, 1.0), sink=0.002); lo = np.percentile(skin(rig.world(clip, 0), R_HAND[sd])[:, 1], 1)-(MW_T-0.004)
+        if lo < 0:
+            for f in range(N): Rh = wrot(rig.world(clip, f)(sd+'Hand')); bend_to(clip, f, (sd+'Arm', sd+'ForeArm', sd+'Hand'), rig.world(clip, f)(sd+'Hand')[:3, 3]-[0, lo, 0]); keep_world(clip, f, sd+'Hand', Rh)
+_d = {}
+for _i in range(8):
+    _e = np.mean(list(PF_E.values())); PF_PHI = _pu_solve(lambda p: _sh(pf_body(p))[1]-_e-np.sqrt((PF_LA*0.998)**2-(PF_X-abs(shoulder(pf_body(p), 'Left')[0]))**2), 0, 25)
+    PF_EZ = _sh(pf_body(PF_PHI))[2]-0.008; TW_PREV.clear(); _c, _ = solve(pf_arms(pf_body(PF_PHI))); curl(_c, 1, FLAT); pf_palms(_c, 1); _W = rig.world(_c, 0)
+    for k, sd in (('L', 'Left'), ('R', 'Right')):
+        PF_W[k] = _W(sd+'Hand')[1, 3]; q = skin(_W, PF_FOREARM[sd]); q = q[q[:, 2] < _W(sd+'ForeArm')[2, 3]+0.40*PF_LB]; _d[k] = _W(sd+'ForeArm')[1, 3]-(np.percentile(q[:, 1], 1)-(MW_T-0.011))
+    PF_E = dict.fromkeys('LR', 0.4*PF_E['L']+0.6*max(_d.values()))
+    if _i == 1: PF_DZ = -min(0.075, max(0.0, skin(_W, R_HAND['Left'])[:, 2].max()-0.87))
+WARN.clear(); print('  forearm plank: body angle %.1f, elbows y %.3f/%.3f, wrists y %.3f/%.3f, shift z %.3f' % (PF_PHI, PF_E['L'], PF_E['R'], PF_W['L'], PF_W['R'], PF_DZ))
+def plank_fa_fn(P):
+    P.update(pf_body(PF_PHI)); w = 2*np.pi*P['t']/PL_T; P['hips'] = np.array(P['hips'], float)+np.array([0.0006*np.sin(w+0.9), 0.0012*np.sin(w-0.4)+0.0003*np.sin(5*w), 0.0]); return pf_arms(P)
+animate('plank_forearm', [(0, dict(s=0)), (PL_T, dict(s=1))], props_fn=lambda c, N: [(MATW, 'show', None)], hand=FLAT, fn=plank_fa_fn, clear=pf_palms)
+
 # ---------------- скручивания ----------------
 def _knee_angle(P): W = body_W(P); h, k, a = (W('Left'+b)[:3, 3] for b in ('UpLeg', 'Leg', 'Foot')); return np.degrees(np.arccos(np.clip(nz(h-k)@nz(a-k), -1, 1)))
 _cb = dict(live=0.25, hips=(0, 0.13, 0), pelvis=(-90, 0, 0), spine=(-2, 0, 0), spw=(0.20, 0.36, 0.44), neck=6, head=2, toe=6, kneeout=2, footL=(0.13, 0.5, 0, MW_T), footR=(-0.13, 0.5, 0, MW_T), kneeL=(0.03, 1, 0.2), kneeR=(-0.03, 1, 0.2))
@@ -166,6 +193,9 @@ def pull_frame():
         for sg in (-1, 1): bolt([sg*(xi-0.035), PY+0.045, HB_Z+s_*0.007], [0, 0, s_], 0.007)
     return add_node('PullFrame', add_mesh([(M_STEEL, fr), (M_RUBBER, rub), (M_ACCENT, acc), (mid['Chrome'], ch), (M_KNURL, kn), (M_DARK, hol), (M_LOCK, blt)]))
 PFRAME = pull_frame()
+if not PROC_ONLY:                                                      # подтягивания — на том же турнике: клип сдвигается так, чтобы кулаки лежали на перекладине
+    _pc, _pn, _pg = PULLUP; _pc['Hips']['translation'] = np.array(_pc['Hips']['translation'], float)+np.array([0, HB_Y-_pg[1], -_pg[2]])/S_ROOT
+    write('pullup', _pc, _pn, [(PFRAME, 'show', None)]); print('  pullup moved to the new bar by', (np.array([0, HB_Y, 0])-_pg).round(3))
 
 # ---------------- подъём ног в висе ----------------
 HL_G = max(0.225, abs(RP['LeftArm'][0])+0.055); HL_TOP = 102                # хват чуть шире плеч; ноги чуть выше параллели

@@ -103,8 +103,7 @@ def copy_node(name):
                                indices=add_acc(oacc(p.indices).astype('<u4'), 'SCALAR', False, 5125, 34963), material=copy_mat(p.material), mode=4))
     dst.meshes.append(Mesh(name=name, primitives=prims))
     return add_node(name, len(dst.meshes)-1, on.translation or (0, 0, 0))
-BAR = copy_node('Barbell'); PULL = copy_node('PullupBar')
-PULL_Y0 = min(dst.accessors[p.attributes.POSITION].min[1] for p in dst.meshes[dst.nodes[PULL].mesh].primitives)   # низ рамы
+BAR = copy_node('Barbell')
 
 # гантель: ось X, центр = хват
 hd = Geo(); hd.cyl([0, 0, 0], [1, 0, 0], 0.015, 0.16)
@@ -426,16 +425,7 @@ for name, hand in ([] if PROC_ONLY else (('squat', RELAX), ('squat_arms_forward'
     write(name, clip, N, [])
 if not PROC_ONLY:
     clip, N = old_clip('pullup'); curl(clip, N, 'fist15'); level(clip, N); align_hands(clip, N, [1, 0, 0]); pullup_body(clip, N); pin_pullup(clip, N); G = grips(clip, N)
-    gm = np.mean([(g['gl']+g['gr'])/2 for g in G], 0)
-    pb_pos = oacc(old.meshes[[n for n in old.nodes if n.name == 'PullupBar'][0].mesh].primitives[0].attributes.POSITION)
-    BY = pb_pos[:, 1].max()-0.25
-    spread = np.ptp(np.array([(g['gl']+g['gr'])/2 for g in G]), 0)
-    print('  pullup hands spread (m):', spread.round(3))
-    dst.nodes[PULL].translation = [0.0, float(gm[1]-BY), float(gm[2])]
-    for p in dst.meshes[dst.nodes[PULL].mesh].primitives:                  # стойки доходят до пола (раньше рама висела в воздухе)
-        a = dst.accessors[p.attributes.POSITION]; o = dst.bufferViews[a.bufferView].byteOffset; v = np.frombuffer(bytes(blob[o:o+12*a.count]), '<f4').reshape(-1, 3).copy()
-        v[v[:, 1] < 1.0, 1] -= dst.nodes[PULL].translation[1]+PULL_Y0; blob[o:o+12*a.count] = v.astype('<f4').tobytes(); a.min = v.min(0).tolist(); a.max = v.max(0).tolist()
-    write('pullup', clip, N, [(PULL, 'show', None)])
+    PULLUP = (clip, N, np.mean([(g['gl']+g['gr'])/2 for g in G], 0))        # записывается в core_ex.py: там собирается турник
 
     CLIPS = [c for c in __import__('json').loads(open('clips.json').read()) if c['name'] in os.environ.get('ONLY', c['name']).split(',')]
     for c in CLIPS:

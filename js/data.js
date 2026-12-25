@@ -64,7 +64,7 @@ EXERFLY.EXERCISES = [
   /* ---------- спина ---------- */
   { id: 'pullup', group: 'back', level: 2, equipment: ['bar'], sets: '3–4', reps: '', repsType: 'max', rest: 120,
     muscles: { primary: ['lats'], secondary: ['biceps', 'traps', 'shoulders', 'forearms', 'abs'] },
-    model: { target: '0m 1.2m 0m', orbit: '35deg 82deg 7.4m', max: '10m', variants: [{ anim: 'pullup', label: 'overhand' }] } },
+    model: { phone: 1.45, target: '0m 1.25m -0.1m', orbit: '40deg 82deg 6.6m', max: '10m', variants: [{ anim: 'pullup', label: 'overhand' }] } },
   { id: 'lat-pulldown', group: 'back', level: 1, equipment: ['cable', 'machine'], sets: '3–4', reps: '10–12', rest: 90,
     muscles: { primary: ['lats'], secondary: ['biceps', 'traps', 'shoulders', 'forearms'] },
     model: { target: '0m 1.15m 0.25m', orbit: '55deg 80deg 5.7m', max: '9m', variants: [{ anim: 'lat_pulldown', label: 'classic' }] } },
@@ -127,7 +127,7 @@ EXERFLY.EXERCISES = [
   /* ---------- пресс и кор ---------- */
   { id: 'plank', group: 'core', level: 1, equipment: ['bodyweight'], sets: '3', reps: '30–60', repsType: 'sec', rest: 45,
     muscles: { primary: ['abs'], secondary: ['obliques', 'shoulders', 'glutes', 'lower_back'] },
-    model: { phone: 2.4, target: '0m 0.25m -0.24m', orbit: '50deg 74deg 4.0m', max: '7m', variants: [{ anim: 'plank', label: 'classic' }] } },
+    model: { phone: 2.4, target: '0m 0.25m -0.24m', orbit: '50deg 74deg 4.0m', max: '7m', variants: [{ anim: 'plank', label: 'straightArms' }, { anim: 'plank_forearm', label: 'onForearms' }] } },
   { id: 'crunch', group: 'core', level: 1, equipment: ['bodyweight'], sets: '3', reps: '15–20', rest: 45,
     muscles: { primary: ['abs'], secondary: ['obliques'] },
     model: { phone: 2.1, target: '0m 0.2m -0.2m', orbit: '52deg 68deg 3.9m', max: '7m', variants: [{ anim: 'crunch', label: 'classic' }] } },
@@ -166,7 +166,7 @@ EXERFLY.BREATH = {
   kettlebell_deadlift: 'e0 i.456',
   overhead_squat: 'i0 e.482',
   pistol_squat: 'e0 i.215 e.517 i.723',
-  plank: 's',
+  plank: 's', plank_forearm: 's',
   deadlift: 'i0 e.5',
   lunge: 'i0 e.223 i.472 e.723', lunge_bodyweight: 'i0 e.223 i.472 e.723',
   overhead_press: 'e0 i.415',
