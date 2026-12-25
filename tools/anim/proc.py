@@ -70,6 +70,8 @@ def solve(P):
     sp = P.get('spine', (0, 0, 0)); sw = P.get('spw', (1/3, 1/3, 1/3)); R3 = [euler(sp[0]*w_, sp[1]*w_, sp[2]*w_) for w_ in sw]    # spw — доли сгиба: поясница, середина, грудной отдел
     D['Hips'] = Rp; D['Spine'] = Rp@R3[0]; D['Spine1'] = D['Spine']@R3[1]; D['Spine2'] = D['Spine1']@R3[2]
     D['Neck'] = D['Spine2']@Rx(P.get('neck', 0)); D['Head'] = D['Neck']@Rx(P.get('head', 0))
+    if 'headabs' in P:                                             # голова смотрит в заданную сторону, как бы ни двигался корпус (наклон, поворот, бок — в мировых координатах)
+        D['Head'] = euler(*P['headabs']); D['Neck'] = _part(D['Head']@D['Spine2'].T, P.get('neckw', 0.5))@D['Spine2']
     cl = P.get('clav', (0, 0))
     rt = P.get('retract', 0)                                       # сведение лопаток (плечи назад)
     D['LeftShoulder'] = D['Spine2']@Ry(rt)@Rz(cl[0]); D['RightShoulder'] = D['Spine2']@Ry(-rt)@Rz(-cl[1])
@@ -79,7 +81,7 @@ def solve(P):
         f = P['foot'+sd[0]]
         ball = np.array([f[0], BALL_Y+(f[3] if len(f) > 3 else 0), f[1]], float)
         heel = f[2] if len(f) >= 3 else 0; yaw = P.get('toe', 8)*(1 if sd == 'Left' else -1)
-        Df = Ry(yaw)@Rx(heel); D[sd+'Foot'] = Df; D[sd+'ToeBase'] = Df if P.get('toefollow'+sd[0]) else Ry(yaw)   # стопа подъёмом на скамье — пальцы вместе со стопой
+        Df = Ry(yaw)@Rx(heel); D[sd+'Foot'] = Df; D[sd+'ToeBase'] = Df if P.get('toefollow'+sd[0]) else Ry(yaw)@Rx(P.get('toep'+sd[0], 0))   # стопа подъёмом на скамье — пальцы вместе со стопой
         ankle = ball - Df@(RP[sd+'ToeBase']-RP[sd+'Foot'])
         P['_ankle'+sd[0]] = ankle
     W = rig.world(po.clip(hips), 0)
@@ -102,6 +104,9 @@ def solve(P):
         h = np.cross(v, u)
         Du = frame(u, h)@Lm['Fu'].T; Dl = frame(l, h)@Lm['Fl'].T
         tw = 0
+        if 'Dh'+k in P:                                               # кисть задана целиком (мировой поворот): предплечье берёт на себя половину её скручивания
+            Dh = P['Dh'+k]; q = mat2q(Dh@Dl.T); tw = 2*np.degrees(np.arctan2(np.dot(q[:3], l), q[3])); tw = (tw+180) % 360-180
+            D[a_] = Du; D[b_] = Rax(l, tw*0.5)@Dl; D[c_] = Dh; TW_PREV[k] = tw; continue
         if 'axis'+k in P:
             # ось хвата (поперёк кулака) — вдоль грифа/рукояти; ладонь лишь выбирает из двух вариантов
             Tw = Dl@hax(RW[sd+'Hand'], sd); av = np.asarray(P['axis'+k], float)

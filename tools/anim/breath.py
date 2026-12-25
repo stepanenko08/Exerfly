@@ -82,9 +82,11 @@ SIG={ # сигнал растёт = фаза усилия (выдох)
  'clean_and_jerk':lambda f:(f['LeftHand'][1]+f['RightHand'][1])/2,
 }
 STEADY=['treadmill_run','plank','plank_forearm','bicycle_crunch']
+MANUAL={'clean_and_jerk':'e0 i.18 e.236 i.35 e.44 i.55 e.72 i.86'}      # толчок: выдох — подрыв, подъём из седа, выталкивание; вдох — в седе и перед подседом
 res={}
 for name,d in out.items():
     if name in STEADY: res[name]='s'; continue
+    if name in MANUAL: res[name]=[[float(x[1:]),x[0]] for x in MANUAL[name].split()]; continue
     s=np.array([SIG[name](f) for f in d['fr']]); n=len(s)
     rng=s.max()-s.min(); p=(s-s.min())/rng
     v=np.gradient(np.convolve(np.r_[p[-3:],p,p[:3]],np.ones(5)/5,'same')[3:-3])*60   # 1/с, петля

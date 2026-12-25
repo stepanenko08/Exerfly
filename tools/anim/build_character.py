@@ -9,7 +9,6 @@ from lib import *
 CHAR, OLD, TEX, DST = sys.argv[1:5]
 dst = GLTF2().load(CHAR); blob = bytearray(dst.binary_blob())
 dst.animations = []
-FLOOR = 0.025
 def add_bytes(b, target=None):
     while len(blob) % 4: blob.append(0)
     off = len(blob); blob.extend(b)
@@ -28,7 +27,8 @@ def add_mesh(groups):
     prims = []
     for m, g in groups:
         P, N, I = g.arrays()
-        prims.append(Primitive(attributes=Attributes(POSITION=add_acc(P, 'VEC3', True, target=34962), NORMAL=add_acc(N, 'VEC3', target=34962)),
+        uv = getattr(g, 'uv', None)                                       # развёртка — только у деталей с картинкой (экран дорожки)
+        prims.append(Primitive(attributes=Attributes(POSITION=add_acc(P, 'VEC3', True, target=34962), NORMAL=add_acc(N, 'VEC3', target=34962), TEXCOORD_0=None if uv is None else add_acc(np.asarray(uv), 'VEC2', target=34962)),
                                indices=add_acc(I, 'SCALAR', False, 5123 if len(P) < 65535 else 5125, 34963), material=m, mode=4))
     dst.meshes.append(Mesh(name='mesh', primitives=prims)); return len(dst.meshes)-1
 HID = [1e-4]*3
@@ -76,11 +76,7 @@ def sphere(g, c, r, seg=24, rings=14):
 # ---------- снаряды ----------
 M_IRON = mat('Cast iron', (0.035, 0.035, 0.04), 0.6, 0.55)
 M_RUBBER = mat('Rubber', (0.02, 0.02, 0.022), 0.0, 0.9)
-M_BELT = mat('Belt', (0.03, 0.03, 0.033), 0.0, 0.85)
-M_STRIPE = mat('Belt stripe', (0.065, 0.065, 0.072), 0.0, 0.8)
-M_FRAME = mat('Treadmill frame', (0.045, 0.048, 0.055), 0.35, 0.45)
 M_ACCENT = mat('Accent', (0.95, 0.27, 0.13), 0.1, 0.5)
-M_SCREEN = mat('Screen', (0.01, 0.015, 0.02), 0.2, 0.2)
 
 
 # ---------- снаряды из старой модели (скамья, штанга, турник) ----------
@@ -105,34 +101,8 @@ def copy_node(name):
     return add_node(name, len(dst.meshes)-1, on.translation or (0, 0, 0))
 BAR = copy_node('Barbell')
 
-# гантель: ось X, центр = хват
-hd = Geo(); hd.cyl([0, 0, 0], [1, 0, 0], 0.015, 0.16)
-hh = Geo()
-for sg in (-1, 1): hh.cyl([sg*0.11, 0, 0], [1, 0, 0], 0.048, 0.07, seg=6)
-DB = [add_node(n, add_mesh([(mid['Chrome'], hd), (M_RUBBER, hh)])) for n in ('DumbbellL', 'DumbbellR')]
-
-# большие шестигранные гантели (болгарские выпады)
-def hex_head(g, x0, x1, r, bev=0.008):
-    """Шестигранник вдоль X с фасками и плоскими гранями."""
-    a = np.radians(np.arange(6)*60+30); ring = lambda x, q: np.stack([np.full(6, x), q*np.cos(a), q*np.sin(a)], 1)
-    R = [ring(x0, r-bev), ring(x0+bev, r), ring(x1-bev, r), ring(x1, r-bev)]
-    for A, B in zip(R[:-1], R[1:]):
-        for i in range(6):
-            j = (i+1) % 6; q = np.array([A[i], B[i], B[j], A[j]]); n = np.cross(q[1]-q[0], q[3]-q[0]); n /= np.linalg.norm(n); c = q.mean(0)*[0, 1, 1]
-            if n@c < 0: q = q[::-1]; n = -n
-            g._add(q, [n]*4, [0, 1, 2, 0, 2, 3])
-    for A, sg in ((R[0], -1), (R[-1], 1)): g._add(np.r_[[A.mean(0)], A], [[sg, 0, 0]]*7, sum(([0, 1+i, 1+(i+1) % 6] if sg > 0 else [0, 1+(i+1) % 6, 1+i] for i in range(6)), []))
-BDB_R, BDB_X0, BDB_X1 = 0.082, 0.066, 0.170
-bd, bh, br = Geo(), Geo(), Geo(); bd.cyl([0, 0, 0], [1, 0, 0], 0.0155, 0.15)
-for sg in (-1, 1):
-    hex_head(bh, *sorted((sg*BDB_X0, sg*BDB_X1)), BDB_R); bd.cyl([sg*(BDB_X0-0.003), 0, 0], [1, 0, 0], 0.027, 0.010)
-    br.cyl([sg*(BDB_X1+0.0006), 0, 0], [1, 0, 0], 0.040, 0.0016, seg=40)
-BDB = [add_node(n, add_mesh([(mid['Chrome'], bd), (M_RUBBER, bh), (M_FRAME, br)])) for n in ('DumbbellBigL', 'DumbbellBigR')]
-# средние — выпады
-MDB_R, MDB_X0, MDB_X1 = 0.064, 0.064, 0.150
-md_, mh_ = Geo(), Geo(); md_.cyl([0, 0, 0], [1, 0, 0], 0.0155, 0.14)
-for sg in (-1, 1): hex_head(mh_, *sorted((sg*MDB_X0, sg*MDB_X1)), MDB_R, 0.007); md_.cyl([sg*(MDB_X0-0.003), 0, 0], [1, 0, 0], 0.024, 0.008)
-MDB = [add_node(n, add_mesh([(mid['Chrome'], md_), (M_RUBBER, mh_)])) for n in ('DumbbellMidL', 'DumbbellMidR')]
+# гантели: ось X, центр = хват; здесь только узлы, сами сетки (фирменные, 4 размера) — brand_dumbbell() в proc_ex.py
+DB, BDB, MDB = ([add_node('Dumbbell%s%s' % (z, q), 0) for q in 'LR'] for z in ('', 'Big', 'Mid'))
 
 # гиря: центр ручки = хват, тело ниже по -Y; ручка — дужка, плавно входящая в шар
 KB_R, KB_D = 0.098, 0.146
@@ -151,21 +121,10 @@ kb_b = Geo(); sphere(kb_b, [0, -KB_D, 0], KB_R, seg=48, rings=28)
 kb_h = Geo(); sweep(kb_h, _kc, 0.0155)
 KB = add_node('Kettlebell', add_mesh([(M_IRON, kb_b), (M_IRON, kb_h)]))
 
-# беговая дорожка: бег по +Z, верх полотна на DECK
-DECK = 0.17; BX = 0.30; Z0, Z1 = -0.95, 0.85
-M_ALU = mat('Aluminium', (0.55, 0.57, 0.60), 0.9, 0.3)
-M_GLASS = mat('Display', (0.02, 0.025, 0.03), 0.3, 0.08)
-def obox(g, c, size, rx=0.0):
-    """Коробка с центром c и размерами size, наклонённая на rx градусов вокруг X."""
-    t = Geo(); h = np.asarray(size, float)/2; t.box(-h[0], h[0], -h[1], h[1], -h[2], h[2])
-    a = np.radians(rx); R = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
-    off = 0
-    for P, N, I in zip(t.P, t.N, t.I):
-        g._add(P @ R.T + np.asarray(c, float), N @ R.T, I - off); off += len(P)
+# общие детали снарядов (сама беговая дорожка — в run_ex.py)
 def tube(g, p0, p1, r, seg=20):
     p0 = np.asarray(p0, float); p1 = np.asarray(p1, float); d = p1-p0
     g.cyl((p0+p1)/2, d, r, np.linalg.norm(d), seg=seg)
-top = FLOOR+DECK
 def rbox(g, c, size, r, R=np.eye(3), n=4):
     """Коробка со скруглёнными рёбрами."""
     h = np.asarray(size, float)/2; r = min(r, *(h*0.999)); inner = h-r; c = np.asarray(c, float)
@@ -197,62 +156,7 @@ from pygltflib import Material as GMat
 def emissive(name, rgb):
     dst.materials.append(GMat(name=name, emissiveFactor=list(rgb), pbrMetallicRoughness=PbrMetallicRoughness(baseColorFactor=[0.02, 0.02, 0.02, 1], metallicFactor=0, roughnessFactor=0.4)))
     return len(dst.materials)-1
-M_SHELL = mat('Treadmill shell', (0.045, 0.047, 0.052), 0.2, 0.4)           # графитовый пластик
 M_DARK = mat('Treadmill dark', (0.018, 0.019, 0.022), 0.3, 0.5)
-M_LED = emissive('LED accent', (1.0, 0.33, 0.12))
-M_UI = emissive('Screen UI', (0.55, 0.62, 0.70))
-tm, tsh, tdk, tal, tled, tui, tgl, trb = Geo(), Geo(), Geo(), Geo(), Geo(), Geo(), Geo(), Geo()
-SW = 0.075                                                           # ширина боковин
-# полотно
-tm.box(-BX, BX, FLOOR+0.03, top-0.004, Z0, Z1)
-# боковины: низкий обтекаемый корпус + алюминиевые подножки + LED-линия
-for x in (-1, 1):
-    cx = x*(BX+SW/2)
-    rbox(tsh, [cx, FLOOR+0.012+(DECK+0.0)/2, (Z0+Z1)/2], (SW, DECK+0.0, Z1-Z0+0.06), 0.03)
-    rbox(tal, [cx, top+0.006, (Z0+Z1)/2-0.02], (SW-0.012, 0.012, Z1-Z0-0.06), 0.005)
-    rbox(tled, [x*(BX+SW+0.0005), FLOOR+0.07, (Z0+Z1)/2], (0.004, 0.008, Z1-Z0-0.20), 0.002)
-    for z in (Z0+0.05, Z1-0.05): rbox(trb, [cx, FLOOR+0.006, z], (0.06, 0.012, 0.08), 0.005)
-# задний торец: скруглённая крышка с роликом
-rbox(tsh, [0, FLOOR+0.07, Z0-0.035], (2*(BX+SW), 0.12, 0.08), 0.035)
-rbox(tled, [0, FLOOR+0.07, Z0-0.0755], (2*BX, 0.006, 0.002), 0.001)
-# кожух мотора: мягкий клин, переходящий в стойки
-rbox(tsh, [0, top+0.035, Z1+0.17], (2*(BX+SW), 0.17, 0.36), 0.07)
-rbox(tsh, [0, top+0.075, Z1+0.27], (2*(BX+SW)-0.04, 0.12, 0.22), 0.06, rot_x(-18))
-rbox(tdk, [0, top+0.12, Z1+0.04], (2*BX-0.04, 0.012, 0.10), 0.005, rot_x(-30))   # решётка вентиляции
-for i in range(5): rbox(tsh, [0, top+0.128, Z1+0.005+i*0.018], (2*BX-0.08, 0.004, 0.006), 0.002, rot_x(-30))
-# стойки: тонкие овальные профили с наклоном назад
-for x in (-1, 1):
-    bar(tsh, [x*0.36, top+0.10, Z1+0.30], [x*0.335, FLOOR+1.12, Z1+0.10], 0.05, 0.075, 0.024, up=(0, 0, 1))
-    rbox(tled, [x*0.384, FLOOR+0.68, Z1+0.20], (0.004, 0.40, 0.012), 0.002, rot_x(-11))
-# консоль: планшет с большим экраном, наклонён к бегуну
-CR = rot_x(45)                                                     # экран под 135° к полотну — смотрит на бегуна
-UP_TOP = np.array([0, FLOOR+1.12, Z1+0.10])                        # верх стоек
-cc = UP_TOP+np.array([0, 0.115, 0])-CR@np.array([0, 0, 0.075])      # консоль сидит прямо на стойках
-rbox(tsh, cc, (0.78, 0.36, 0.06), 0.03, CR)
-# крепление консоли: от верха каждой стойки к задней стенке + центральная «шея»
-for x in (-1, 1):
-    bar(tsh, [x*0.335, FLOOR+1.10, Z1+0.10], cc+CR@np.array([x*0.27, -0.07, 0.03]), 0.05, 0.06, 0.022, up=(0, 0, 1))
-rbox(tsh, cc+CR@np.array([0, -0.06, 0.045]), (0.52, 0.16, 0.05), 0.022, CR)
-rbox(tgl, cc+CR@np.array([0, 0.01, -0.031]), (0.56, 0.28, 0.004), 0.012, CR)        # стекло экрана
-def ui(x, y, w, h, m=tui):
-    rbox(m, cc+CR@np.array([x, y, -0.0335]), (w, h, 0.0015), min(w, h)*0.45, CR)
-ui(0, 0.085, 0.30, 0.012)                                                          # строка статуса
-for i, hgt in enumerate((0.03, 0.05, 0.07, 0.09, 0.06, 0.08, 0.10, 0.07, 0.05, 0.04)):  # график пульса/темпа
-    ui(-0.20+i*0.045, -0.085+hgt/2, 0.026, hgt, tled if i == 6 else tui)
-for x in (-0.17, 0, 0.17): ui(x, 0.02, 0.12, 0.05)                                  # плитки показателей
-# руль: горизонтальная перекладина под консолью + боковые ручки с резиной и датчиками
-bar(tsh, [-0.40, FLOOR+1.04, Z1+0.10], [0.40, FLOOR+1.04, Z1+0.10], 0.045, 0.035, 0.016, up=(0, 1, 0))
-for x in (-1, 1):
-    bar(tsh, [x*0.40, FLOOR+1.04, Z1+0.10], [x*0.42, FLOOR+1.02, Z1-0.30], 0.04, 0.04, 0.018, up=(0, 1, 0))
-    bar(trb, [x*0.415, FLOOR+1.025, Z1-0.06], [x*0.42, FLOOR+1.02, Z1-0.28], 0.046, 0.046, 0.021, up=(0, 1, 0))
-    bar(tal, [x*0.402, FLOOR+1.038, Z1+0.06], [x*0.408, FLOOR+1.035, Z1-0.04], 0.047, 0.047, 0.022, up=(0, 1, 0))
-# держатель телефона/бутылки по бокам консоли
-for x in (-1, 1): rbox(tdk, [x*0.47, FLOOR+1.10, Z1+0.10], (0.10, 0.05, 0.10), 0.02)
-TREAD = add_node('Treadmill', add_mesh([(M_BELT, tm), (M_SHELL, tsh), (M_DARK, tdk), (M_ALU, tal), (M_LED, tled), (M_UI, tui), (M_GLASS, tgl), (M_RUBBER, trb)]))
-# полосы на полотне (двигаются назад и повторяются)
-SP = 0.15; stripes = Geo(); zs = np.arange(Z0+0.03, Z1-0.02, SP)
-for z in zs: stripes.box(-BX+0.01, BX-0.01, FLOOR+DECK-0.005, FLOOR+DECK-0.002, z, z+0.025)
-STRIPES = add_node('BeltStripes', add_mesh([(M_STRIPE, stripes)]))
 
 
 # ---------- клипы ----------
@@ -272,7 +176,7 @@ FCACHE = {}
 def write(name, clip, N, props):
     times = np.arange(N)/FPS; T = times[-1]
     an = Animation(name=name, channels=[], samplers=[])
-    tf_ = add_acc(times, 'SCALAR', True); tc = add_acc(np.array([0.0, T]), 'SCALAR', True)
+    tf_ = add_acc(times, 'SCALAR', True); tc = add_acc(np.array([0.0, T]), 'SCALAR', True); t3 = None
     def ch(node, path, inp, out):
         an.samplers.append(AnimationSampler(input=inp, output=out, interpolation='LINEAR'))
         an.channels.append(AnimationChannel(sampler=len(an.samplers)-1, target=AnimationChannelTarget(node=node, path=path)))
@@ -281,7 +185,8 @@ def write(name, clip, N, props):
         for path, v in d.items():
             if path == 'scale': continue
             v = v[:N]; v = fix_sign(v) if path == 'rotation' else v
-            if path == 'rotation' and 'Hand' in bone[5:-1] and bone[-1] in '123': k_ = v[0].tobytes(); FCACHE.setdefault(k_, None); FCACHE[k_] = FCACHE[k_] if FCACHE[k_] is not None else add_acc(v[[0, -1]], 'VEC4'); ch(JOINTS[bone], path, tc, FCACHE[k_]); continue   # пальцы неподвижны — два ключа
+            if path == 'rotation' and 'Hand' in bone[5:-1] and bone[-1] in '123' and np.ptp(v, 0).max() < 1e-6: k_ = v[0].tobytes(); FCACHE.setdefault(k_, None); FCACHE[k_] = FCACHE[k_] if FCACHE[k_] is not None else add_acc(v[[0, -1]], 'VEC4'); ch(JOINTS[bone], path, tc, FCACHE[k_]); continue   # пальцы неподвижны — два ключа
+            if path == 'rotation' and 'Hand' in bone[5:-1] and bone[-1] in '123' and (N-1) % 3 == 0: ch(JOINTS[bone], path, t3 := t3 if t3 is not None else add_acc(times[::3], 'SCALAR', True), add_acc(v[::3], 'VEC4')); continue      # пальцы движутся медленно — каждый третий кадр
             ch(JOINTS[bone], path, tf_, add_acc(v, 'VEC4' if path == 'rotation' else 'VEC3'))
     for node, path, v in props:
         if path == 'show': ch(node, 'scale', tc, add_acc(np.array([[1, 1, 1.], [1, 1, 1.]]), 'VEC3'))
@@ -436,7 +341,7 @@ if not PROC_ONLY:
         if c['name'] in ('back_squat', 'overhead_squat', 'pistol_squat'): plant_feet(clip, N, still=0.004 if c['name'] == 'pistol_squat' else 0.006)   # стопы на полу (contact.py)
         if c['name'] == 'pistol_squat': clear_hands(clip, N)                               # кисть не входит в бедро
         if c['prop'] == 'barbell' and c['name'] not in ('back_squat', 'overhead_squat'): align_hands(clip, N)
-        G = grips(clip, N) if c['prop'] != 'none' and c['prop'] != 'treadmill' else None
+        G = grips(clip, N) if c['prop'] != 'none' else None
         props = []
         if c['name'] == 'back_squat': props = fix_back_squat(clip, N)               # гриф на трапециях (contact.py)
         elif c['name'] == 'overhead_squat': props = fix_overhead(clip, N)           # гриф горизонтален, кисти прямые
@@ -452,19 +357,6 @@ if not PROC_ONLY:
                 h = (g['gl']+g['gr'])/2; down = h-g['sh']; down /= np.linalg.norm(down)
                 t.append(h); r.append(look(g['gr']-g['gl'], -down))
             props = [(KB, 'show', None), (KB, 'translation', t), (KB, 'rotation', fix_sign(r))]
-        elif c['prop'] == 'treadmill':
-            h = clip['Hips']['translation']          # Y вверх, единицы корня (м / S_ROOT)
-            drift = (h[-1, 2]-h[0, 2])*np.arange(N)/(N-1)
-            h[:, 2] -= drift + h[0, 2]               # убрать продвижение вперёд
-            h[:, 1] += DECK/S_ROOT                    # поднять на полотно
-            speed = drift[-1]*S_ROOT/((N-1)/FPS)      # м/с
-            per = SP/speed; T = (N-1)/FPS; k = max(1, round(T/per)); per = T/k
-            times = []; vals = []
-            for i in range(k):
-                times += [i*per, (i+1)*per-1e-4]; vals += [[0, 0, 0], [0, 0, -SP]]
-            times.append(T); vals.append([0, 0, 0])
-            props = [(TREAD, 'show', None), (STRIPES, 'show', None), (STRIPES, 'custom', (np.array(times), np.array(vals, float)))]
-            print('  speed %.2f m/s' % speed)
         write(c['name'], clip, N, props)
 
 

@@ -141,12 +141,12 @@ EXERFLY.EXERCISES = [
   /* ---------- всё тело ---------- */
   { id: 'clean-and-jerk', group: 'fullbody', level: 3, equipment: ['barbell'], sets: '5', reps: '1–3', rest: [120, 180],
     muscles: { primary: ['quads', 'glutes', 'hamstrings', 'shoulders', 'traps'], secondary: ['triceps', 'lower_back', 'abs', 'calves'] },
-    model: { target: '0m 1m 0.2m', orbit: '35deg 80deg 5.6m', max: '9m', variants: [{ anim: 'clean_and_jerk', label: 'classic' }] } },
+    model: { target: '0m 1m 0.2m', orbit: '48deg 80deg 5.6m', max: '9m', variants: [{ anim: 'clean_and_jerk', label: 'classic' }] } },
 
   /* ---------- кардио ---------- */
   { id: 'treadmill-run', group: 'cardio', level: 1, equipment: ['treadmill'], sets: '1', reps: '20–30', repsType: 'min', rest: null,
     muscles: { primary: ['quads', 'hamstrings', 'glutes', 'calves'], secondary: ['abs'] },
-    model: { target: '0m 0.8m 0m', orbit: '55deg 76deg 6.2m', max: '10m', variants: [{ anim: 'treadmill_run', label: 'classic' }] } }
+    model: { target: '0m 0.9m -0.05m', orbit: '115deg 74deg 5.8m', max: '10m', variants: [{ anim: 'treadmill_run', label: 'classic' }] } }
 ];
 
 /* Дыхание в плеере: по каждой анимации — с какой доли петли (0…1) начинается фаза.
@@ -161,7 +161,7 @@ EXERFLY.BREATH = {
   back_squat: 'i0 e.551',
   dumbbell_curl: 'e0 i.222 e.481 i.722',
   bicycle_crunch: 's',
-  clean_and_jerk: 'e0 i.296 e.348 i.424 e.616 i.768',
+  clean_and_jerk: 'e0 i.18 e.236 i.35 e.44 i.55 e.72 i.86',
   treadmill_run: 's',
   kettlebell_deadlift: 'e0 i.456',
   overhead_squat: 'i0 e.482',

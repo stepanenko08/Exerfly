@@ -20,6 +20,88 @@ def body_W(P):
     n = len(WARN); c, _ = solve({k: v for k, v in P.items() if not k.startswith(('hand', 'grip'))}); del WARN[n:]
     return rig.world(c, 0)
 
+# ---------------- штанги и блины ----------------
+MARK = __import__('json').load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logo_mark.json')))
+def wings(g, c, w, ex, ey):
+    """Логотип сайта (три крыла) шириной w, плоско в точке c; ex, ey — «вправо» и «вверх» для зрителя."""
+    ex, ey = nz(ex), nz(ey); n = np.cross(ex, ey)
+    for m_ in MARK:
+        p = np.array(m_['p'])*w; P3 = np.asarray(c, float)+np.outer(p[:, 0], ex)+np.outer(p[:, 1], ey); I = []
+        for t in m_['t']: I += t if np.dot(np.cross(P3[t[1]]-P3[t[0]], P3[t[2]]-P3[t[0]]), n) > 0 else [t[0], t[2], t[1]]
+        g._add(P3, [n]*len(P3), I)
+M_KNURL = mat('Knurled steel', (0.24, 0.245, 0.255), 0.8, 0.5); M_BUMP = mat('Bumper rubber', (0.030, 0.030, 0.033), 0.0, 0.70); M_HUB = mat('Hub steel', (0.55, 0.56, 0.58), 0.95, 0.32); M_LOCK = mat('Lock collar', (0.05, 0.052, 0.058), 0.5, 0.4)
+def lathe(g, x0, pts, seg=56, sharp=38):
+    """Тело вращения вокруг оси X: pts — профиль (x, радиус) слева направо; мягкие переходы сглажены, острые грани — чёткие."""
+    p = np.array(pts, float); p[:, 0] += x0; t = np.diff(p, axis=0); n = np.stack([-t[:, 1], t[:, 0]], 1); n /= np.linalg.norm(n, axis=1, keepdims=True); m = len(t); cs = np.cos(np.radians(sharp))
+    th = np.linspace(0, 2*np.pi, seg, endpoint=False); c, q = np.cos(th), np.sin(th); P, N, I, last = [], [], [], None
+    def ring(pt, nn): P.append(np.stack([np.full(seg, pt[0]), pt[1]*c, pt[1]*q], 1)); N.append(np.stack([np.full(seg, nn[0]), nn[1]*c, nn[1]*q], 1)); return (len(P)-1)*seg
+    for i in range(m):                                                  # на гладких переходах кольцо вершин общее
+        A_ = last if last is not None else ring(p[i], n[i]); sm = i < m-1 and n[i]@n[i+1] > cs; B_ = ring(p[i+1], nz(n[i]+n[i+1]) if sm else n[i]); last = B_ if sm else None
+        for j in range(seg):
+            k = (j+1) % seg
+            for tr, rad in (((A_+j, A_+k, B_+j), p[i][1]), ((A_+k, B_+k, B_+j), p[i+1][1])):
+                if rad > 1e-6: I += tr
+    P, N, I = np.vstack(P), np.vstack(N), np.array(I).reshape(-1, 3); kr = np.cross(P[I[:, 1]]-P[I[:, 0]], P[I[:, 2]]-P[I[:, 0]]); fl = np.einsum('ij,ij->i', kr, N[I].sum(1)) < 0; I[fl] = I[fl][:, [0, 2, 1]]; g._add(P, N, I.ravel())
+def rim(w, R, b, k=4):
+    """Скруглённый обод: дуга радиуса b на левом и правом краю."""
+    A = np.linspace(0, np.pi/2, k+1); return [(-w/2+b-b*np.cos(t), R-b+b*np.sin(t)) for t in A], [(w/2-b+b*np.sin(t), R-b+b*np.cos(t)) for t in A]
+def bumper(gr, x, w, R, hub=0.0255, faces=(-1, 1)):
+    """Обрезиненный блин: скруглённый обод, утопленное поле, стальная втулка, оранжевая кромка и крылья логотипа на видимых сторонах faces."""
+    rub, steel, acc = gr; k = R/0.225; d = min(0.007*k+0.001, w*0.22); a_, b_ = rim(w, R, min(0.010*k+0.001, w*0.3)); r1, r2, rh = R-0.026*k, R-0.033*k, max(0.078*k, hub+0.018); r3 = rh+0.008*k; rs = hub+(rh-hub)*0.62
+    L = [(-w/2, rs), (-w/2, rh), (-w/2+d, r3), (-w/2+d, r2), (-w/2, r1)]; lathe(rub, x, L+a_+b_+[(-q[0], q[1]) for q in L[::-1]], seg=56 if R > 0.2 else 40)
+    lathe(steel, x, [(-w/2-0.0015, hub), (-w/2-0.0015, rs-0.002), (-w/2, rs), (w/2, rs), (w/2+0.0015, rs-0.002), (w/2+0.0015, hub)], seg=40)
+    lathe(acc, x, [(-0.0008, R+0.0004), (0.0008, R+0.0004)] if w < 0.03 else [(-0.0022, R+0.0004), (0.0022, R+0.0004)])                                  # тонкая линия по ободу
+    for sg in faces:
+        f = sg*(w/2-d+0.0006); ring = [(f, r2-0.007*k), (f, r2-0.0025*k)]; lathe(acc, x, ring if sg < 0 else ring[::-1])
+        for up in (-1, 1): wings(acc, [x+f+sg*0.0004, up*(r3+r2-0.008*k)/2, 0], 0.092*k, (0, 0, -sg*up), (0, up, 0))
+def olympic_bar():
+    """Олимпийский гриф 2,2 м: насечка, втулки с буртиком и проточками, два блина 45 см с каждой стороны и замок."""
+    ch, kn, hb, rub, acc, lk = (Geo() for _ in range(6)); ch.cyl([0, 0, 0], [1, 0, 0], BAR_R, 1.32, seg=24)
+    kn.cyl([0, 0, 0], [1, 0, 0], BAR_R+0.0004, 0.12, seg=24)
+    for sg in (-1, 1):
+        for x0, x1 in ((0.165, 0.452), (0.460, 0.630)): kn.cyl([sg*(x0+x1)/2, 0, 0], [1, 0, 0], BAR_R+0.0004, x1-x0, seg=24)
+        S = [(0.650, 0.014), (0.650, 0.032), (0.653, 0.036), (0.671, 0.036), (0.674, 0.033), (0.676, 0.025), (0.900, 0.025), (0.901, 0.0238), (0.907, 0.0238), (0.908, 0.025), (1.030, 0.025), (1.031, 0.0238), (1.037, 0.0238), (1.038, 0.025), (1.095, 0.025), (1.100, 0.021), (1.100, 0.0)]
+        lathe(ch, 0, S if sg > 0 else [(-x, q) for x, q in S[::-1]], seg=36)
+        cap = [(1.1006, 0.0195), (1.1006, 0.0165)]; lathe(acc, 0, cap if sg > 0 else [(-x, q) for x, q in cap[::-1]], seg=32); wings(acc, [sg*1.1006, 0, 0], 0.021, (0, 0, -sg), (0, 1, 0))
+        bumper((rub, hb, acc), sg*0.7265, 0.053, 0.225, faces=(-sg,)); bumper((rub, hb, acc), sg*0.7765, 0.043, 0.225, faces=(sg,))
+        K = [(-0.015, 0.0255), (-0.015, 0.040), (-0.012, 0.043), (0.012, 0.043), (0.015, 0.040), (0.015, 0.0255)]; lathe(lk, sg*0.817, K, seg=36); lathe(acc, sg*0.817, [(-0.004, 0.0434), (0.004, 0.0434)], seg=36)
+    return add_mesh([(mid['Chrome'], ch), (M_KNURL, kn), (M_HUB, hb), (M_BUMP, rub), (M_ACCENT, acc), (M_LOCK, lk)])
+dst.nodes[BAR].mesh = olympic_bar()
+
+# ---------------- фирменные гантели ----------------
+DB_SIZES = {'S': (0.047, 0.066, 0.140), 'M': (0.061, 0.066, 0.153), 'L': (0.067, 0.070, 0.170), 'XL': (0.078, 0.070, 0.176)}      # радиус головки, начало и конец головки по X
+def brand_dumbbell(R, x0, x1):
+    """Обрезиненная круглая головка с оранжевой линией, стальная чаша с крыльями логотипа на торце, рукоять с утолщением под ладонь и насечкой."""
+    ch, kn, rub, acc, st = (Geo() for _ in range(5)); k = R/0.067; w = x1-x0; mir = lambda q: [(-x, y) for x, y in q[::-1]]
+    H = [(x, 0.0132+0.0024*np.cos(np.pi/2*min(1, abs(x)/(x0*0.86)))**2) for x in np.linspace(-x0, x0, 15)]; lathe(ch, 0, H, seg=24)      # рукоять чуть толще в середине
+    g = np.linspace(-0.043, 0.043, 9); lathe(kn, 0, [(x, 0.0136+0.0024*np.cos(np.pi/2*min(1, abs(x)/(x0*0.86)))**2) for x in g], seg=24)       # насечка
+    for sg in (-1, 1):
+        put = lambda G_, q, seg=32: lathe(G_, 0, q if sg > 0 else mir(q), seg=seg)
+        put(ch, [(x0-0.009, 0.0134), (x0-0.009, 0.0195), (x0-0.0065, 0.0225), (x0+0.002, 0.0225)], 28)                                      # втулка у рукояти
+        b = 0.013*k; A = np.linspace(0, np.pi/2, 5); rf = R*0.70; gx = x0+w*0.30; d = 0.0032
+        inn = [(x0+b-b*np.cos(t), R-b+b*np.sin(t)) for t in A]; out = [(x1-b+b*np.sin(t), R-b+b*np.cos(t)) for t in A]
+        put(rub, [(x0, 0.020)]+inn+[(gx-0.0032, R), (gx-0.0020, R-0.0016), (gx+0.0020, R-0.0016), (gx+0.0032, R)]+out+[(x1, rf+0.002), (x1-d, rf)], 40)
+        put(acc, [(gx-0.0020, R-0.0011), (gx+0.0020, R-0.0011)], 40)                                                                        # линия по ободу
+        put(st, [(x1-d, rf), (x1-0.0006, rf-0.0012), (x1-0.0006, rf-0.0042), (x1-0.0036, rf-0.0072), (x1-0.0036, 0.0)])                     # торцевая чаша
+        f = sg*(x1-0.0032); q = [(x1-0.0032, rf-0.0098), (x1-0.0032, rf-0.0112)]; put(acc, q)
+        wings(acc, [f, 0, 0], 1.22*(rf-0.012), (0, 0, -sg), (0, 1, 0))
+    return add_mesh([(mid['Chrome'], ch), (M_KNURL, kn), (M_BUMP, rub), (M_ACCENT, acc), (M_LOCK, st)])
+def db_pts(R, x0, x1):
+    """Точки поверхности для проверки, что гантель не входит в тело."""
+    t = np.radians(np.arange(0, 360, 30)); return np.array([[sg*x, q*np.cos(a), q*np.sin(a)] for sg in (-1, 1) for x, q in ((x0, R*0.86), (x0+0.012, R), ((x0+x1)/2, R), (x1-0.012, R), (x1, R*0.86)) for a in t])
+DBH = [add_node(n, 0) for n in ('DumbbellHeavyL', 'DumbbellHeavyR')]
+for _pair, _sz in ((DB, 'S'), (MDB, 'M'), (DBH, 'L'), (BDB, 'XL')):
+    _m = brand_dumbbell(*DB_SIZES[_sz])
+    for _n in _pair: dst.nodes[_n].mesh = _m                             # левая и правая — одна сетка
+DB_PTS, MDB_PTS, HDB_PTS, BDB_PTS = (db_pts(*DB_SIZES[q]) for q in ('S', 'M', 'L', 'XL'))
+def dumbbell_track(clip, N, nodes=None, up=-1):
+    """Гантель жёстко держится в кисти: поворот берётся от ладони (не перескакивает). up — куда смотрит верх логотипа: -1 к предплечью, 1 к пальцам."""
+    G = grips(clip, N); out = []
+    for node, sd in zip(nodes or DB, ('Left', 'Right')):
+        k = sd[0].lower(); r = [look(g['a'+k], wrot(rig.world(clip, f)(sd+'Hand'))@np.array(HANDS[sd]['dir'])*up) for f, g in enumerate(G)]
+        out += [(node, 'show', None), (node, 'translation', [g['g'+k] for g in G]), (node, 'rotation', fix_sign(r))]
+    return out
+
 # ---------------- становая тяга ----------------
 DL_TOPB = 0.0
 DL_GRIP = 0.25                        # половина ширины хвата
@@ -152,54 +234,6 @@ def lunge_bw_fn(P):                                                  # тот ж
         P['hand'+k] = H+[sg*0.22, 0.10, 0.0]; P['elbow'+k] = np.array([sg*1.0, -0.15, -0.55]); P['palm'+k] = np.array([-sg*1.0, 0, 0])
     return P
 animate('lunge_bodyweight', [(0, dict(_u=0.0)), (LG_T, dict(_u=1.0)), (2*LG_T, dict(_u=0.0))], hand=RELAX, fn=lunge_bw_fn, clear=hands_on_hips, live=True)
-
-# ---------------- штанги и блины ----------------
-MARK = __import__('json').load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logo_mark.json')))
-def wings(g, c, w, ex, ey):
-    """Логотип сайта (три крыла) шириной w, плоско в точке c; ex, ey — «вправо» и «вверх» для зрителя."""
-    ex, ey = nz(ex), nz(ey); n = np.cross(ex, ey)
-    for m_ in MARK:
-        p = np.array(m_['p'])*w; P3 = np.asarray(c, float)+np.outer(p[:, 0], ex)+np.outer(p[:, 1], ey); I = []
-        for t in m_['t']: I += t if np.dot(np.cross(P3[t[1]]-P3[t[0]], P3[t[2]]-P3[t[0]]), n) > 0 else [t[0], t[2], t[1]]
-        g._add(P3, [n]*len(P3), I)
-M_KNURL = mat('Knurled steel', (0.24, 0.245, 0.255), 0.8, 0.5); M_BUMP = mat('Bumper rubber', (0.030, 0.030, 0.033), 0.0, 0.70); M_HUB = mat('Hub steel', (0.55, 0.56, 0.58), 0.95, 0.32); M_LOCK = mat('Lock collar', (0.05, 0.052, 0.058), 0.5, 0.4)
-def lathe(g, x0, pts, seg=56, sharp=38):
-    """Тело вращения вокруг оси X: pts — профиль (x, радиус) слева направо; мягкие переходы сглажены, острые грани — чёткие."""
-    p = np.array(pts, float); p[:, 0] += x0; t = np.diff(p, axis=0); n = np.stack([-t[:, 1], t[:, 0]], 1); n /= np.linalg.norm(n, axis=1, keepdims=True); m = len(t); cs = np.cos(np.radians(sharp))
-    th = np.linspace(0, 2*np.pi, seg, endpoint=False); c, q = np.cos(th), np.sin(th); P, N, I, last = [], [], [], None
-    def ring(pt, nn): P.append(np.stack([np.full(seg, pt[0]), pt[1]*c, pt[1]*q], 1)); N.append(np.stack([np.full(seg, nn[0]), nn[1]*c, nn[1]*q], 1)); return (len(P)-1)*seg
-    for i in range(m):                                                  # на гладких переходах кольцо вершин общее
-        A_ = last if last is not None else ring(p[i], n[i]); sm = i < m-1 and n[i]@n[i+1] > cs; B_ = ring(p[i+1], nz(n[i]+n[i+1]) if sm else n[i]); last = B_ if sm else None
-        for j in range(seg):
-            k = (j+1) % seg
-            for tr, rad in (((A_+j, A_+k, B_+j), p[i][1]), ((A_+k, B_+k, B_+j), p[i+1][1])):
-                if rad > 1e-6: I += tr
-    P, N, I = np.vstack(P), np.vstack(N), np.array(I).reshape(-1, 3); kr = np.cross(P[I[:, 1]]-P[I[:, 0]], P[I[:, 2]]-P[I[:, 0]]); fl = np.einsum('ij,ij->i', kr, N[I].sum(1)) < 0; I[fl] = I[fl][:, [0, 2, 1]]; g._add(P, N, I.ravel())
-def rim(w, R, b, k=4):
-    """Скруглённый обод: дуга радиуса b на левом и правом краю."""
-    A = np.linspace(0, np.pi/2, k+1); return [(-w/2+b-b*np.cos(t), R-b+b*np.sin(t)) for t in A], [(w/2-b+b*np.sin(t), R-b+b*np.cos(t)) for t in A]
-def bumper(gr, x, w, R, hub=0.0255, faces=(-1, 1)):
-    """Обрезиненный блин: скруглённый обод, утопленное поле, стальная втулка, оранжевая кромка и крылья логотипа на видимых сторонах faces."""
-    rub, steel, acc = gr; k = R/0.225; d = min(0.007*k+0.001, w*0.22); a_, b_ = rim(w, R, min(0.010*k+0.001, w*0.3)); r1, r2, rh = R-0.026*k, R-0.033*k, max(0.078*k, hub+0.018); r3 = rh+0.008*k; rs = hub+(rh-hub)*0.62
-    L = [(-w/2, rs), (-w/2, rh), (-w/2+d, r3), (-w/2+d, r2), (-w/2, r1)]; lathe(rub, x, L+a_+b_+[(-q[0], q[1]) for q in L[::-1]], seg=56 if R > 0.2 else 40)
-    lathe(steel, x, [(-w/2-0.0015, hub), (-w/2-0.0015, rs-0.002), (-w/2, rs), (w/2, rs), (w/2+0.0015, rs-0.002), (w/2+0.0015, hub)], seg=40)
-    lathe(acc, x, [(-0.0008, R+0.0004), (0.0008, R+0.0004)] if w < 0.03 else [(-0.0022, R+0.0004), (0.0022, R+0.0004)])                                  # тонкая линия по ободу
-    for sg in faces:
-        f = sg*(w/2-d+0.0006); ring = [(f, r2-0.007*k), (f, r2-0.0025*k)]; lathe(acc, x, ring if sg < 0 else ring[::-1])
-        for up in (-1, 1): wings(acc, [x+f+sg*0.0004, up*(r3+r2-0.008*k)/2, 0], 0.092*k, (0, 0, -sg*up), (0, up, 0))
-def olympic_bar():
-    """Олимпийский гриф 2,2 м: насечка, втулки с буртиком и проточками, два блина 45 см с каждой стороны и замок."""
-    ch, kn, hb, rub, acc, lk = (Geo() for _ in range(6)); ch.cyl([0, 0, 0], [1, 0, 0], BAR_R, 1.32, seg=24)
-    kn.cyl([0, 0, 0], [1, 0, 0], BAR_R+0.0004, 0.12, seg=24)
-    for sg in (-1, 1):
-        for x0, x1 in ((0.165, 0.452), (0.460, 0.630)): kn.cyl([sg*(x0+x1)/2, 0, 0], [1, 0, 0], BAR_R+0.0004, x1-x0, seg=24)
-        S = [(0.650, 0.014), (0.650, 0.032), (0.653, 0.036), (0.671, 0.036), (0.674, 0.033), (0.676, 0.025), (0.900, 0.025), (0.901, 0.0238), (0.907, 0.0238), (0.908, 0.025), (1.030, 0.025), (1.031, 0.0238), (1.037, 0.0238), (1.038, 0.025), (1.095, 0.025), (1.100, 0.021), (1.100, 0.0)]
-        lathe(ch, 0, S if sg > 0 else [(-x, q) for x, q in S[::-1]], seg=36)
-        cap = [(1.1006, 0.0195), (1.1006, 0.0165)]; lathe(acc, 0, cap if sg > 0 else [(-x, q) for x, q in cap[::-1]], seg=32); wings(acc, [sg*1.1006, 0, 0], 0.021, (0, 0, -sg), (0, 1, 0))
-        bumper((rub, hb, acc), sg*0.7265, 0.053, 0.225, faces=(-sg,)); bumper((rub, hb, acc), sg*0.7765, 0.043, 0.225, faces=(sg,))
-        K = [(-0.015, 0.0255), (-0.015, 0.040), (-0.012, 0.043), (0.012, 0.043), (0.015, 0.040), (0.015, 0.0255)]; lathe(lk, sg*0.817, K, seg=36); lathe(acc, sg*0.817, [(-0.004, 0.0434), (0.004, 0.0434)], seg=36)
-    return add_mesh([(mid['Chrome'], ch), (M_KNURL, kn), (M_HUB, hb), (M_BUMP, rub), (M_ACCENT, acc), (M_LOCK, lk)])
-dst.nodes[BAR].mesh = olympic_bar()
 
 # ---------------- жим штанги стоя ----------------
 def arm_fk(P, k, u, l):
@@ -402,7 +436,7 @@ def incline_bench():
     return add_node('InclineBench', add_mesh([(M_PAD, pad), (M_PAD, seat), (M_STEEL, fr), (M_RUBBER, rub), (M_ACCENT, acc)]))
 IBENCH = incline_bench()
 animate('incline_dumbbell_press', [(0, dict(s=0)), (0.35, dict(s=0)), (1.15, dict(s=1)), (1.4, dict(s=1)), (2.8, dict(s=0))],
-        props_fn=lambda c, N: [(IBENCH, 'show', None)]+dumbbell_track(c, N, MDB), grip=True, fn=incline_fn)
+        props_fn=lambda c, N: [(IBENCH, 'show', None)]+dumbbell_track(c, N, MDB, up=1), grip=True, fn=incline_fn)
 
 # ================= партия 2: румынская тяга, тяга штанги в наклоне, подъёмы на бицепс, молотки, скручивания =================
 def hang_grip(P, half, side):
@@ -562,20 +596,6 @@ def barbell_curl_fn(P):
 animate('barbell_curl', [(0, dict(s=0)), (0.35, dict(s=0)), (1.5, dict(s=1)), (1.7, dict(s=1)), (3.3, dict(s=0))],
         props_fn=sbar_track, fn=barbell_curl_fn)
 
-def heavy_dumbbells():
-    hd, hh, fr = Geo(), Geo(), Geo(); hd.cyl([0, 0, 0], [1, 0, 0], 0.0155, 0.17)
-    for sg in (-1, 1):
-        hex_head(hh, *sorted((sg*0.080, sg*0.170)), 0.066, 0.007); hd.cyl([sg*0.077, 0, 0], [1, 0, 0], 0.025, 0.008); fr.cyl([sg*0.1706, 0, 0], [1, 0, 0], 0.032, 0.0014, seg=36)
-    return [add_node(n, add_mesh([(mid['Chrome'], hd), (M_RUBBER, hh), (M_FRAME, fr)])) for n in ('DumbbellHeavyL', 'DumbbellHeavyR')]
-DBH = heavy_dumbbells()
-HDB_PTS = np.array([[x, r*np.cos(a), r*np.sin(a)] for x in (-0.170, -0.125, -0.080, 0.080, 0.125, 0.170) for r in (0.066, 0.057) for a in np.r_[_h6, _h6+np.radians(30)]])
-def db_hand_track(clip, N, nodes):
-    """Гантель жёстко держится в кисти: поворот вокруг рукояти берётся от ладони, а не от вертикали (иначе гантель перескакивает)."""
-    G = grips(clip, N); out = []
-    for node, sd in zip(nodes, ('Left', 'Right')):
-        k = sd[0].lower(); r = [look(g['a'+k], wrot(rig.world(clip, f)(sd+'Hand'))@np.array(HANDS[sd]['palm'])) for f, g in enumerate(G)]
-        out += [(node, 'show', None), (node, 'translation', [g['g'+k] for g in G]), (node, 'rotation', fix_sign(r))]
-    return out
 ALT_T = 5.4
 def alt_body(P, w, t):
     """Естественная стойка: вес чуть переносится, корпус не раскачивается."""
@@ -588,18 +608,22 @@ def rest_out(pts):
             for o in np.arange(5, 26, 0.5):
                 cost = o+0.35*(A-6)+0.10*y
                 if best and cost >= best[0]: break
-                P = alt_body({}, 0, 0)
-                for k, sg in (('L', 1), ('R', -1)): curl_fk(P, k, A, A+9, o, 0.55*np.sin(np.radians(o))); P['palm'+k] = np.array([-sg*np.cos(np.radians(y)), 0, -np.sin(np.radians(y))])
-                W, _ = fist_at(P); V, nn = skin_n(W, R_THIGH); t = cKDTree(V); ok = True
-                for sd, sg in (('Left', 1), ('Right', -1)):
-                    q = np.r_[skin(W, R_HAND[sd]), pts@qmat(look(hax(W(sd+'Hand'), sd))).T+np.mean([W(sd+'Hand'+g)[:3, 3] for g in GRIP], 0)]
-                    if min(inside(t, nn, q), outside_x(V, q, sg)) > -0.006: ok = False; break
+                ok = True
+                for q0 in (0, 0.10, 0.18, 0.26):                         # висит и в начале подъёма, пока гантель проходит мимо бедра
+                    P = alt_body({}, 0, 0); y_ = np.radians(y*(1-sm(q0, 0.18, 0.55)))
+                    for k, sg in (('L', 1), ('R', -1)): curl_fk(P, k, A, A+9+130*q0, o, 0.55*np.sin(np.radians(o))); P['palm'+k] = np.array([-sg*np.cos(y_), 0, -np.sin(y_)])
+                    W, _ = fist_at(P); V, nn = skin_n(W, R_THIGH); t = cKDTree(V)
+                    for sd, sg in (('Left', 1), ('Right', -1)):
+                        q = np.r_[skin(W, R_HAND[sd]), pts@qmat(look(hax(W(sd+'Hand'), sd))).T+np.mean([W(sd+'Hand'+g)[:3, 3] for g in GRIP], 0)]
+                        if min(inside(t, nn, q), outside_x(V, q, sg)) > -0.006: ok = False; break
+                    if not ok: break
                 if ok: best = (cost, A, y, o); break
     print('  resting dumbbells: arm out %.1f°, forward %.0f°, hand turned %.0f°' % (best[3], best[1], best[2])); return best[1:]
 HM_R, DC_R = rest_out(HDB_PTS), rest_out(MDB_PTS)
-def alt_arm(P, k, q, rest, A1, B1, inx):
+DC_FWD = 26                                                            # подъём гантелей: вверху локоть слегка выходит вперёд
+def alt_arm(P, k, q, rest, A1, B1, inx, a0=0.45):
     """Рука от висящей (rest) до верхней точки; возвращает угол предплечья и остаточный разворот кисти."""
-    A0, y, o = rest; m = sm(q, 0.20, 0.75); B = A0+9+(B1-A0-9)*q; curl_fk(P, k, A0+(A1-A0)*sm(q, 0.45, 1), B, o+(5-o)*m, 0.55*np.sin(np.radians(o))*(1-m)+inx*m); return B, np.radians(y*(1-sm(q, 0.12, 0.50)))
+    A0, y, o = rest; m = sm(q, 0.26, 0.80); B = A0+9+(B1-A0-9)*q; curl_fk(P, k, A0+(A1-A0)*sm(q, a0, 1), B, o+(5-o)*m, 0.55*np.sin(np.radians(o))*(1-m)+inx*m); return B, np.radians(y*(1-sm(q, 0.18, 0.55)))
 def hammer_fn(P):
     a, b = P['a'], P['b']; alt_body(P, a-b, P.get('t', 0))
     for k, q, sg in (('L', a, 1), ('R', b, -1)):
@@ -607,14 +631,14 @@ def hammer_fn(P):
     return P
 ALT_KEYS = [(0, dict(a=0, b=0)), (0.3, dict(a=0, b=0)), (1.45, dict(a=1, b=0)), (1.65, dict(a=1, b=0)), (3.0, dict(a=0, b=0)),
             (3.3, dict(a=0, b=0)), (4.45, dict(a=0, b=1)), (4.65, dict(a=0, b=1)), (6.0, dict(a=0, b=0))]
-animate('hammer_curl', ALT_KEYS, props_fn=lambda c, N: db_hand_track(c, N, DBH), fn=hammer_fn, clear=lambda c, N: clear_hands(c, N, dumbbells=True, pts=HDB_PTS))
+animate('hammer_curl', ALT_KEYS, props_fn=lambda c, N: dumbbell_track(c, N, DBH), fn=hammer_fn, clear=lambda c, N: clear_hands(c, N, dumbbells=True, pts=HDB_PTS))
 def dbcurl_fn(P):
     a, b = P['a'], P['b']; alt_body(P, a-b, P.get('t', 0))
     for k, q, sg in (('L', a, 1), ('R', b, -1)):
-        B, y = alt_arm(P, k, q, DC_R, 14, 146, 0.0); c = np.radians(B); h = -y+np.radians(86)*sm(q, 0.14, 0.62)       # ладонь разворачивается вверх в первой половине подъёма
+        B, y = alt_arm(P, k, q, DC_R, DC_FWD, 146, 0.0, 0.30); c = np.radians(B); h = -y+np.radians(86)*sm(q, 0.14, 0.62)       # ладонь разворачивается вверх в первой половине подъёма
         P['palm'+k] = np.cos(h)*np.array([-sg*1.0, 0, 0])+np.sin(h)*np.array([0, np.sin(c), np.cos(c)])
     return P
-animate('dumbbell_curl', ALT_KEYS, props_fn=lambda c, N: db_hand_track(c, N, MDB), fn=dbcurl_fn, clear='mid')
+animate('dumbbell_curl', ALT_KEYS, props_fn=lambda c, N: dumbbell_track(c, N, MDB), fn=dbcurl_fn, clear='mid')
 
 # ================= партия 3: упражнения с горизонтальной скамьёй =================
 FB_TOP = 0.44                                                   # верх подушки скамьи
@@ -685,7 +709,7 @@ def fly_fn(P):
         P['palm'+k] = nz(np.array([-sg*np.cos(a), np.sin(a), 0.0])); P['axis'+k] = np.array([0, 0, 1.0])
     return P
 animate('dumbbell_fly', [(0, dict(s=0)), (0.35, dict(s=0)), (1.5, dict(s=1)), (1.7, dict(s=1)), (2.8, dict(s=0))],
-        props_fn=lambda c, N: [(FB_SUP, 'show', None)]+dumbbell_track(c, N), grip=True, fn=fly_fn)
+        props_fn=lambda c, N: [(FB_SUP, 'show', None)]+dumbbell_track(c, N, up=1), grip=True, fn=fly_fn)
 
 # ---------------- жим штанги лёжа ----------------
 BP = lie_fit(dict(hips=(0, FB_TOP+0.12, 0), pelvis=(-90, 0, 0), spine=(-15, 0, 0), neck=4, head=0, retract=6, live=0.3,
@@ -1248,21 +1272,24 @@ def leg_press_machine():
     print('  leg press: seat y %.3f back %.3f sole %.3f' % (seat_y, back, SOLE))
     machine = add_node('LegPress', add_mesh([(M_STEEL, fr), (M_PAD, pad), (M_ACCENT, acc), (M_RUBBER, rub)]))
     # салазки: начало координат — центр поверхности платформы
-    s_fr, s_pl, s_rb = Geo(), Geo(), Geo()
+    s_fr, s_rb, s_ch, s_bm, s_hb, s_ac, s_lk = (Geo() for _ in range(7))
     Rm = np.stack([np.array([1., 0, 0]), -LP_N, -LP_R], 1)
     rbox(s_fr, LP_R*0.025, (0.62, 0.58, 0.05), 0.01, Rm)
     rbox(s_rb, -LP_R*0.002, (0.56, 0.52, 0.006), 0.003, Rm, n=3)
     for sg in (-1, 1):
         rtube(s_fr, LP_R*0.05+np.array([sg*0.30, 0, 0])-LP_N*0.20, LP_R*0.05+np.array([sg*0.34, 0, 0])-LP_N*0.25, 0.05, 0.05)
         rtube(s_fr, LP_R*0.05+np.array([sg*0.34, 0, 0])+LP_N*0.20, LP_R*0.16+np.array([sg*0.34, 0, 0])-LP_N*0.25, 0.06, 0.05)   # ползун на рельсе
-        h0 = np.array([sg*0.40, 0, 0])+LP_R*0.13-LP_N*0.04                   # рог для блинов на каретке
-        s_fr.cyl(h0+np.array([sg*0.12, 0, 0]), [1, 0, 0], 0.025, 0.26)
-        s_fr.cyl(h0+np.array([sg*0.015, 0, 0]), [1, 0, 0], 0.045, 0.03)
-        for i, r_ in enumerate((0.20, 0.20, 0.14)):
-            s_pl.cyl(h0+np.array([sg*(0.055+i*0.048), 0, 0]), [1, 0, 0], r_, 0.044, seg=40)
+        h0 = LP_R*0.13-LP_N*0.04                                              # рог для блинов на каретке: втулка, два блина 45 см и замок — как на большой штанге
+        o_ = [Geo() for _ in range(5)]; mir = lambda q: q if sg > 0 else [(-x, r_) for x, r_ in q[::-1]]
+        lathe(o_[0], 0, mir([(0.380, 0.030), (0.395, 0.046), (0.412, 0.046), (0.418, 0.040), (0.420, 0.025), (0.590, 0.025), (0.591, 0.0238), (0.597, 0.0238), (0.598, 0.025), (0.632, 0.025), (0.637, 0.021), (0.637, 0.0)]), seg=36)
+        lathe(o_[3], 0, mir([(0.6376, 0.0195), (0.6376, 0.0165)]), seg=32); wings(o_[3], [sg*0.6376, 0, 0], 0.021, (0, 0, -sg), (0, 1, 0))
+        bumper((o_[1], o_[2], o_[3]), sg*0.4490, 0.053, 0.225, faces=(-sg,)); bumper((o_[1], o_[2], o_[3]), sg*0.4990, 0.043, 0.225, faces=(sg,))
+        lathe(o_[4], sg*0.5390, [(-0.015, 0.0255), (-0.015, 0.040), (-0.012, 0.043), (0.012, 0.043), (0.015, 0.040), (0.015, 0.0255)], seg=36); lathe(o_[3], sg*0.5390, [(-0.004, 0.0434), (0.004, 0.0434)], seg=36)
+        for src, to in zip(o_, (s_ch, s_bm, s_hb, s_ac, s_lk)):
+            for P_, N_, I_, n_ in zip(src.P, src.N, src.I, np.cumsum([0]+[len(q) for q in src.P])): to._add(P_+h0, N_, I_-n_)
     tube(s_fr, LP_R*0.13-LP_N*0.04-np.array([0.40, 0, 0]), LP_R*0.13-LP_N*0.04+np.array([0.40, 0, 0]), 0.03)   # поперечина каретки
     for sg in (-1, 1): rtube(s_fr, LP_R*0.05+np.array([sg*0.22, 0, 0])-LP_N*0.04, LP_R*0.13+np.array([sg*0.22, 0, 0])-LP_N*0.04, 0.05, 0.05)
-    sled = add_node('LegPressSled', add_mesh([(M_STEEL, s_fr), (M_RUBBER, s_pl), (M_RUBBER, s_rb)]))
+    sled = add_node('LegPressSled', add_mesh([(M_STEEL, s_fr), (M_RUBBER, s_rb), (mid['Chrome'], s_ch), (M_BUMP, s_bm), (M_HUB, s_hb), (M_ACCENT, s_ac), (M_LOCK, s_lk)]))
     return machine, sled
 LPM, LPS = leg_press_machine()
 def legpress_fn(P):
@@ -1340,3 +1367,5 @@ animate('back_extension', [(0, dict(s=0)), (0.35, dict(s=0)), (1.5, dict(s=1)), 
         props_fn=lambda c, N: [(HYP, 'show', None)], hand='soft', fn=hyper_fn, clear=cross_arms)
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'core_ex.py')).read())                # пресс и кор
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'run_ex.py')).read())                 # бег и беговая дорожка
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'oly_ex.py')).read())                 # толчок штанги
