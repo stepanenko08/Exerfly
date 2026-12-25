@@ -533,81 +533,88 @@ ROW_POLE = smooth_poles(lambda q: [row_fn(dict(s=q))['elbow'+k] for k in 'LR'])
 animate('barbell_row', [(0, dict(s=0)), (0.35, dict(s=0)), (1.0, dict(s=1)), (1.25, dict(s=1)), (2.25, dict(s=0))],
         props_fn=bar_track, grip=True, fn=row_fn)
 
-# ---------------- подъём штанги / гантелей на бицепс ----------------
-CURL_BASE = dict(footL=(0.16, 0.06), footR=(-0.16, 0.06), toe=10, hips=(0, RP['Hips'][1]-0.01, 0), pelvis=(0, 0, 0), spine=(0, 0, 0))
-def curl_arm(P, k, phi, width):
-    """Плечо висит у корпуса, предплечье поднимается на угол phi (0 — рука прямая)."""
-    sd = 'Left' if k == 'L' else 'Right'; sg = 1 if k == 'L' else -1
-    S = shoulder(P, sd); Lm = LIMB[(sd, 'arm')]
-    E = S+Lm['la']*nz(np.array([sg*0.10, -1, 0.06+0.22*(phi/140)**2]))   # локоть у бока, вверху чуть выходит вперёд
-    a = np.radians(max(phi, 4))
-    W_ = E+Lm['lb']*np.array([sg*(width-abs(E[0]))/Lm['lb']*np.cos(a)*0.0, -np.cos(a), np.sin(a)])
-    W_[0] = sg*max(abs(W_[0]), width)
-    P['hand'+k] = W_; P['elbow'+k] = np.array([sg*0.15, -0.2, -1.0])
-def fist_clear(P, k='L'):
-    c, _ = solve(P); W = rig.world(c, 0); sd = 'Left' if k == 'L' else 'Right'
-    f = np.mean([W(sd+'Hand'+g)[:3, 3] for g in GRIP], 0); yz = lambda v: np.array([v[1], v[2]])
-    return min(seg_dist(yz(f), yz(W(s_+'UpLeg')[:3, 3]), yz(W(s_+'Leg')[:3, 3])) for s_ in ('Left', 'Right'))
-CURL_PHI0 = 8
-for _ph in range(8, 46, 2):                                    # внизу гриф перед бёдрами, а не в них
-    _P = dict(CURL_BASE)
-    for _k in 'LR': curl_arm(_P, _k, _ph, 0.20); _P['axis'+_k] = np.array([1.0, 0, 0])
-    CURL_PHI0 = _ph
-    if fist_clear(_P) >= 0.13*BODY: break
-print('  curl start angle', CURL_PHI0)
-def barbell_curl_fn(P):
-    s = P['s']; P.update(CURL_BASE); P['spine'] = (-3*s, 0, 0)
-    phi = CURL_PHI0+(125-CURL_PHI0)*s                          # вверху гриф у плеч, не в груди
-    for k in 'LR':
-        curl_arm(P, k, phi, 0.20)
-        P['axis'+k] = np.array([1.0, 0, 0]); P['palm'+k] = nz(np.array([0, np.sin(np.radians(phi)), np.cos(np.radians(phi))]))  # ладони вперёд/вверх
-        P['wrist'+k] = 6*s
+# ---------------- подъёмы на бицепс ----------------
+_oX2 = _oX                                                             # половина ширины плеч (суставы)
+def sm(x, a, b): x = float(np.clip((x-a)/(b-a), 0, 1)); return x*x*(3-2*x)
+def curl_fk(P, k, A, B, out=5, inx=0.0):
+    """Рука в плоскости «вперёд»: A — плечо вперёд от вертикали, B — предплечье вперёд от вертикали (0 — вниз, 180 — вверх), out — плечо чуть наружу."""
+    sg = 1 if k == 'L' else -1; a, b, o = np.radians([A, B, out])
+    return arm_fk(P, k, (sg*np.sin(o), -np.cos(a)*np.cos(o), np.sin(a)*np.cos(o)), (sg*inx, -np.cos(b), np.sin(b)))
+def fist_at(P):
+    n = len(WARN); tw = dict(TW_PREV); TW_PREV.clear(); c, _ = solve(P); W = rig.world(c, 0); TW_PREV.clear(); TW_PREV.update(tw); del WARN[n:]
+    return W, (np.mean([W('LeftHand'+g)[:3, 3] for g in GRIP], 0)+np.mean([W('RightHand'+g)[:3, 3] for g in GRIP], 0))/2
+def curl_body(kneeang=172, **kw):
+    P = dict(footL=(0.155, 0.06), footR=(-0.155, 0.06), toe=11, kneeout=2, hips=(0, 0.9, 0), pelvis=(1, 0, 0), spine=(0, 0, 0), neck=-1, head=-1); P.update(kw); P['hips'] = hips_for_knee(P, 'Left', kneeang); return P
+CB_X = _oX+0.020                                                       # хват на ширине плеч
+def cb_arms(P, A, B):
+    for k, sg in (('L', 1), ('R', -1)):
+        S = shoulder(P, 'Left' if k == 'L' else 'Right'); lb = LIMB[('Left', 'arm')]['lb']; la = LIMB[('Left', 'arm')]['la']; ex = abs(S[0])+la*np.sin(np.radians(5))
+        curl_fk(P, k, A, B, 5, (CB_X-ex)/lb); b = np.radians(B)
+        P['axis'+k] = np.array([1.0, 0, 0]); P['palm'+k] = np.array([0, np.sin(b), np.cos(b)])                      # хват снизу
     return P
-animate('barbell_curl', [(0, dict(s=0)), (0.35, dict(s=0)), (1.35, dict(s=1)), (1.6, dict(s=1)), (2.85, dict(s=0))],
-        props_fn=bar_track, fn=barbell_curl_fn)
+for CB_A0 in np.arange(4, 20, 0.5):                                    # внизу руки почти прямые, гриф в 1 см перед бёдрами
+    _P = cb_arms(curl_body(), CB_A0, CB_A0+11); _W, _f = fist_at(_P)
+    if touch(skin(_W, R_TRUNK | R_LEGS), _f, (0, 0, 1), 0.30) < -0.010: break
+print('  barbell curl: start arm angle %.1f' % CB_A0)
+CB_A1, CB_B1 = 15, 143                                                 # вверху гриф у верха груди, локоть лишь чуть впереди
+def barbell_curl_fn(P):
+    s = P['s']; P.update(curl_body()); A = CB_A0+(CB_A1-CB_A0)*sm(s, 0.45, 1.0); return cb_arms(P, A, CB_A0+11+(CB_B1-CB_A0-11)*s)
+animate('barbell_curl', [(0, dict(s=0)), (0.35, dict(s=0)), (1.5, dict(s=1)), (1.7, dict(s=1)), (3.3, dict(s=0))],
+        props_fn=sbar_track, fn=barbell_curl_fn)
 
 def heavy_dumbbells():
-    hd = Geo(); hd.cyl([0, 0, 0], [1, 0, 0], 0.016, 0.17)
-    hh = Geo()
-    for sg in (-1, 1): hh.cyl([sg*0.125, 0, 0], [1, 0, 0], 0.062, 0.09, seg=6)
-    return [add_node(n, add_mesh([(mid['Chrome'], hd), (M_RUBBER, hh)])) for n in ('DumbbellHeavyL', 'DumbbellHeavyR')]
+    hd, hh, fr = Geo(), Geo(), Geo(); hd.cyl([0, 0, 0], [1, 0, 0], 0.0155, 0.17)
+    for sg in (-1, 1):
+        hex_head(hh, *sorted((sg*0.080, sg*0.170)), 0.066, 0.007); hd.cyl([sg*0.077, 0, 0], [1, 0, 0], 0.025, 0.008); fr.cyl([sg*0.1706, 0, 0], [1, 0, 0], 0.032, 0.0014, seg=36)
+    return [add_node(n, add_mesh([(mid['Chrome'], hd), (M_RUBBER, hh), (M_FRAME, fr)])) for n in ('DumbbellHeavyL', 'DumbbellHeavyR')]
 DBH = heavy_dumbbells()
+HDB_PTS = np.array([[x, r*np.cos(a), r*np.sin(a)] for x in (-0.170, -0.125, -0.080, 0.080, 0.125, 0.170) for r in (0.066, 0.057) for a in np.r_[_h6, _h6+np.radians(30)]])
+def db_hand_track(clip, N, nodes):
+    """Гантель жёстко держится в кисти: поворот вокруг рукояти берётся от ладони, а не от вертикали (иначе гантель перескакивает)."""
+    G = grips(clip, N); out = []
+    for node, sd in zip(nodes, ('Left', 'Right')):
+        k = sd[0].lower(); r = [look(g['a'+k], wrot(rig.world(clip, f)(sd+'Hand'))@np.array(HANDS[sd]['palm'])) for f, g in enumerate(G)]
+        out += [(node, 'show', None), (node, 'translation', [g['g'+k] for g in G]), (node, 'rotation', fix_sign(r))]
+    return out
+ALT_T = 5.4
+def alt_body(P, w, t):
+    """Естественная стойка: вес чуть переносится, корпус не раскачивается."""
+    P.update(curl_body(167, footL=(0.165, 0.065), footR=(-0.165, 0.055), hips=(0.005*w, 0.9, 0), pelvis=(1.5, 1.2*w, -0.5*w), spine=(1+0.6*np.sin(4*np.pi*t/ALT_T), -1.5*w, 0.4*w), neck=-2, head=-2)); return P
+def rest_out(pts):
+    """Опущенная рука: гантель висит рядом с бедром. Ищем самое естественное положение (рука ближе к телу, кисть чуть развёрнута), при котором гантель не входит в бедро."""
+    best = None
+    for A in (6, 9, 12):
+        for y in (0, 10, 20, 30):
+            for o in np.arange(5, 26, 0.5):
+                cost = o+0.35*(A-6)+0.10*y
+                if best and cost >= best[0]: break
+                P = alt_body({}, 0, 0)
+                for k, sg in (('L', 1), ('R', -1)): curl_fk(P, k, A, A+9, o, 0.55*np.sin(np.radians(o))); P['palm'+k] = np.array([-sg*np.cos(np.radians(y)), 0, -np.sin(np.radians(y))])
+                W, _ = fist_at(P); V, nn = skin_n(W, R_THIGH); t = cKDTree(V); ok = True
+                for sd, sg in (('Left', 1), ('Right', -1)):
+                    q = np.r_[skin(W, R_HAND[sd]), pts@qmat(look(hax(W(sd+'Hand'), sd))).T+np.mean([W(sd+'Hand'+g)[:3, 3] for g in GRIP], 0)]
+                    if min(inside(t, nn, q), outside_x(V, q, sg)) > -0.006: ok = False; break
+                if ok: best = (cost, A, y, o); break
+    print('  resting dumbbells: arm out %.1f°, forward %.0f°, hand turned %.0f°' % (best[3], best[1], best[2])); return best[1:]
+HM_R, DC_R = rest_out(HDB_PTS), rest_out(MDB_PTS)
+def alt_arm(P, k, q, rest, A1, B1, inx):
+    """Рука от висящей (rest) до верхней точки; возвращает угол предплечья и остаточный разворот кисти."""
+    A0, y, o = rest; m = sm(q, 0.20, 0.75); B = A0+9+(B1-A0-9)*q; curl_fk(P, k, A0+(A1-A0)*sm(q, 0.45, 1), B, o+(5-o)*m, 0.55*np.sin(np.radians(o))*(1-m)+inx*m); return B, np.radians(y*(1-sm(q, 0.12, 0.50)))
 def hammer_fn(P):
-    a, b = P['a'], P['b']; t = P.get('t', 0)
-    w = a-b                                                       # куда смещён вес: к рабочей руке
-    P.update(footL=(0.17, 0.07), footR=(-0.17, 0.05), toe=12, kneeout=4,
-             hips=(0.012*w, RP['Hips'][1]-0.008+0.003*np.sin(t*2.1), 0.004*np.sin(t*1.3)),
-             pelvis=(2.5, 2.5*w, -1.8*w), spine=(1.5+0.8*np.sin(t*2.1), -3*w, 1.2*w), neck=-2, head=-3+2*(a+b))
-    for k, key in (('L', 'a'), ('R', 'b')):
-        phi = 10+124*P[key]
-        curl_arm(P, k, phi, 0.205)
-        P['palm'+k] = np.array([-1.0 if k == 'L' else 1.0, 0, 0.15])                       # нейтральный хват: ладони к телу
+    a, b = P['a'], P['b']; alt_body(P, a-b, P.get('t', 0))
+    for k, q, sg in (('L', a, 1), ('R', b, -1)):
+        _, y = alt_arm(P, k, q, HM_R, 13, 144, -0.03); P['palm'+k] = np.array([-sg*np.cos(y), 0, -np.sin(y)])      # ладони друг к другу
     return P
-animate('hammer_curl', [(0, dict(a=0, b=0)), (0.3, dict(a=0, b=0)), (1.3, dict(a=1, b=0)), (1.5, dict(a=1, b=0)), (2.55, dict(a=0, b=0)),
-                        (2.85, dict(a=0, b=0)), (3.85, dict(a=0, b=1)), (4.05, dict(a=0, b=1)), (5.1, dict(a=0, b=0))],
-        props_fn=lambda c, N: dumbbell_track(c, N, DBH), fn=hammer_fn)
-
-# ---------------- скручивания на коврике ----------------
-CR_HIP_Y = 0.105
-CR_BASE = dict(hips=(0, CR_HIP_Y, 0), pelvis=(-90, 0, 0), toe=4, neck=0, head=0,
-               footL=(0.14, 0.50), footR=(-0.14, 0.50), kneeL=(0, 1, 0.2), kneeR=(0, 1, 0.2))
-def crunch_fn(P):
-    s = P['s']; P.update(CR_BASE); P.update(spine=(34*s, 0, 0), neck=14+10*s, head=4)
-    c, _ = solve({k: v for k, v in P.items() if not k.startswith(('hand', 'grip'))}); W = rig.world(c, 0)
-    Hd = W('Head')[:3, 3]; R = wrot(W('Head'))
-    for k, sg in (('L', 1), ('R', -1)):
-        P['hand'+k] = Hd+R@np.array([sg*0.075, 0.07, -0.085])                # ладони за затылком
-        P['elbow'+k] = np.array([sg*1.0, 0.25, 0.0]); P['palm'+k] = R@np.array([0, 0, 1.0])
+ALT_KEYS = [(0, dict(a=0, b=0)), (0.3, dict(a=0, b=0)), (1.45, dict(a=1, b=0)), (1.65, dict(a=1, b=0)), (3.0, dict(a=0, b=0)),
+            (3.3, dict(a=0, b=0)), (4.45, dict(a=0, b=1)), (4.65, dict(a=0, b=1)), (6.0, dict(a=0, b=0))]
+animate('hammer_curl', ALT_KEYS, props_fn=lambda c, N: db_hand_track(c, N, DBH), fn=hammer_fn, clear=lambda c, N: clear_hands(c, N, dumbbells=True, pts=HDB_PTS))
+def dbcurl_fn(P):
+    a, b = P['a'], P['b']; alt_body(P, a-b, P.get('t', 0))
+    for k, q, sg in (('L', a, 1), ('R', b, -1)):
+        B, y = alt_arm(P, k, q, DC_R, 14, 146, 0.0); c = np.radians(B); h = -y+np.radians(86)*sm(q, 0.14, 0.62)       # ладонь разворачивается вверх в первой половине подъёма
+        P['palm'+k] = np.cos(h)*np.array([-sg*1.0, 0, 0])+np.sin(h)*np.array([0, np.sin(c), np.cos(c)])
     return P
-def exercise_mat():
-    g_, edge = Geo(), Geo()
-    rbox(g_, [0, 0.006, -0.05], (0.62, 0.012, 1.80), 0.006, n=4)
-    for sg in (-1, 1): rbox(edge, [sg*0.3125, 0.0065, -0.05], (0.004, 0.0105, 1.78), 0.002, n=3)
-    M_MAT = mat('Mat', (0.035, 0.036, 0.04), 0.0, 0.85)
-    return add_node('Mat', add_mesh([(M_MAT, g_), (M_ACCENT, edge)]))
-MAT = exercise_mat()
-animate('crunch', [(0, dict(s=0)), (0.35, dict(s=0)), (0.95, dict(s=1)), (1.25, dict(s=1)), (2.05, dict(s=0))],
-        props_fn=lambda c, N: [(MAT, 'show', None)], hand=RELAX, fn=crunch_fn)
+animate('dumbbell_curl', ALT_KEYS, props_fn=lambda c, N: db_hand_track(c, N, MDB), fn=dbcurl_fn, clear='mid')
 
 # ================= партия 3: упражнения с горизонтальной скамьёй =================
 FB_TOP = 0.44                                                   # верх подушки скамьи
@@ -787,21 +794,15 @@ animate('pushup', [(0, dict(s=0)), (0.12, dict(s=0)), (1.12, dict(s=1)), (1.24, 
         props_fn=lambda c, N: [(MATW, 'show', None)], hand=FLAT, fn=pushup_fn, clear=pu_palms)
 
 # ---------------- французский жим лёжа ----------------
-SK_TILT = 14; SK_BEND = 94
+SK_TILT = 13; SK_BEND = 96; SK_X = _oX-0.004                             # плечи неподвижны и чуть наклонены к голове; хват чуть уже плеч
 def skull_fn(P):
     s = P['s']; P.update(SUP)
-    for k, sd, sg in (('L', 'Left', 1), ('R', 'Right', -1)):
-        S = shoulder(P, sd); Lm = LIMB[(sd, 'arm')]
-        b = np.radians(SK_TILT); u = nz(np.array([-sg*0.10, np.cos(b), -np.sin(b)]))    # плечо почти вертикально, к голове
-        E = S+Lm['la']*u
-        f = np.radians(SK_TILT+6+(SK_BEND-6)*s); fa = np.array([0, np.cos(f), -np.sin(f)])
-        Wr = E+Lm['lb']*fa
-        P['hand'+k] = Wr
-        P['elbow'+k] = nz(np.array([sg*0.12, 0.85, 0.5]))            # постоянный полюс — без рывков у верхней точки
-        P['axis'+k] = np.array([1.0, 0, 0]); P['palm'+k] = np.array([0, np.sin(f), np.cos(f)])
-        P['wrist'+k] = 10*s
+    for k, sg in (('L', 1), ('R', -1)):
+        S = shoulder(P, 'Left' if k == 'L' else 'Right'); Lm = LIMB[('Left', 'arm')]; b = np.radians(SK_TILT); u = nz(np.array([-sg*0.06, np.cos(b), -np.sin(b)])); ex = abs(S[0]+Lm['la']*u[0])
+        f = np.radians(SK_TILT+7+(SK_BEND-7)*s); arm_fk(P, k, u, (sg*(SK_X-ex)/Lm['lb'], np.cos(f), -np.sin(f)))
+        P['axis'+k] = np.array([1.0, 0, 0]); P['palm'+k] = np.array([0, np.sin(f), np.cos(f)]); P['wrist'+k] = 6*s
     return P
-animate('skull_crusher', [(0, dict(s=0)), (0.35, dict(s=0)), (1.45, dict(s=1)), (1.65, dict(s=1)), (2.7, dict(s=0))],
+animate('skull_crusher', [(0, dict(s=0)), (0.35, dict(s=0)), (1.65, dict(s=1)), (1.85, dict(s=1)), (3.05, dict(s=0))],
         props_fn=lambda c, N: [(FB_SUP, 'show', None)]+ez_track(c, N), fn=skull_fn)
 
 # ---------------- тяга гантели одной рукой с упором в скамью ----------------
@@ -1021,18 +1022,20 @@ def bar_handle_props(node, clip, N, T, up_off=0.0):
 # ---------------- разгибания на блоке (трицепс) ----------------
 TPD = cable_tower('CableTowerTPD', 0.78, 2.05)
 PDBAR = handle_bar('PushdownBar', 0.25)
-def pushdown_fn(P):
-    s = P['s']                                                       # 0 — предплечья вверх, 1 — руки выпрямлены
-    b = np.sin(np.pi*s)                                              # корпус чуть «дожимает» вес и пружинит
-    P.update(footL=(0.19, 0.04), footR=(-0.19, 0.04), toe=12, kneeout=5, hips=(0, RP['Hips'][1]-0.03-0.012*s, -0.02-0.02*s),
-             pelvis=(8+5*s, 0, 0), spine=(4+4*s+1.5*b, 0, 0), neck=-10-5*s, head=-2)
-    phi = 92-84*s
-    for k in 'LR':
-        curl_arm(P, k, phi, 0.115)
-        P['axis'+k] = np.array([1.0, 0, 0]); P['palm'+k] = nz(np.array([0, -np.sin(np.radians(phi)), -np.cos(np.radians(phi))]))
-        P['wrist'+k] = 8*(1-s)
+PD_X = 0.135; PD_LEAN = dict(footL=(0.17, 0.05), footR=(-0.17, 0.05), toe=11, kneeout=4, hips=(0, 0.9, -0.035), pelvis=(9, 0, 0), spine=(4, 0, 0), neck=-8, head=-3)
+def pd_arms(P, A, B):
+    for k, sg in (('L', 1), ('R', -1)):
+        S = shoulder(P, 'Left' if k == 'L' else 'Right'); Lm = LIMB[('Left', 'arm')]; ex = abs(S[0])+Lm['la']*np.sin(np.radians(4)); b = np.radians(B)
+        curl_fk(P, k, A, B, 4, (PD_X-ex)/Lm['lb']); P['axis'+k] = np.array([1.0, 0, 0]); P['palm'+k] = np.array([0, -np.sin(b), -np.cos(b)])
     return P
-animate('triceps_pushdown', [(0, dict(s=0)), (0.3, dict(s=0)), (1.0, dict(s=1)), (1.25, dict(s=1)), (2.25, dict(s=0))],
+PD_BODY = dict(PD_LEAN); PD_BODY['hips'] = hips_for_knee(PD_BODY, 'Left', 162)
+for PD_A in np.arange(3, 20, 0.5):                                     # внизу руки прямые, рукоять в 1 см перед бёдрами
+    _P = pd_arms(dict(PD_BODY), PD_A, PD_A+5); _W, _f = fist_at(_P)
+    if touch(skin(_W, R_TRUNK | R_LEGS), _f, (0, 0, 1), 0.27, r=0.019) < -0.010: break
+print('  pushdown: upper arm angle %.1f' % PD_A)
+def pushdown_fn(P):
+    s = P['s']; P.update(PD_BODY); return pd_arms(P, PD_A, PD_A+96-91*s)          # корпус и локти неподвижны, работает только предплечье
+animate('triceps_pushdown', [(0, dict(s=0)), (0.3, dict(s=0)), (1.3, dict(s=1)), (1.55, dict(s=1)), (3.0, dict(s=0))],
         props_fn=lambda c, N: bar_handle_props(PDBAR, c, N, TPD), fn=pushdown_fn)
 
 # ---------------- тяга каната к лицу ----------------
@@ -1155,43 +1158,6 @@ for _ in range(14):
 print('  dips: depth %.2f, elbow %.0f, hips z %.3f > %.3f' % (DIP_F, _dip_elbow(DIP_F), dip_fn(dict(s=0.))['hips'][2], dip_fn(dict(s=1.))['hips'][2])); WARN.clear()
 animate('dips', [(0, dict(s=0)), (0.35, dict(s=0)), (1.4, dict(s=1)), (1.6, dict(s=1)), (2.5, dict(s=0))],
         props_fn=lambda c, N: [(DIPS, 'show', None)], hand='fist18', grip=True, fn=dip_fn)
-
-# ---------------- подъём ног в висе ----------------
-HB_Y = 2.32
-def pull_frame():
-    fr, rub, acc, gr = Geo(), Geo(), Geo(), Geo()
-    tube(fr, [-0.62, HB_Y, 0], [0.62, HB_Y, 0], 0.016)
-    for sg in (-1, 1):
-        gr.cyl([sg*0.24, HB_Y, 0], [1, 0, 0], 0.02, 0.16, seg=24)
-        rtube(fr, [sg*0.66, 0.05, -0.05], [sg*0.66, HB_Y+0.06, -0.05], 0.07, 0.07, up=(0, 0, 1))
-        rtube(fr, [sg*0.66, HB_Y, -0.05], [sg*0.60, HB_Y, 0.0], 0.05, 0.05)
-        rtube(fr, [sg*0.66, 0.04, -0.65], [sg*0.66, 0.04, 0.55], 0.08, 0.06)
-        for z in (-0.65, 0.55): rbox(rub, [sg*0.66, 0.012, z], (0.09, 0.024, 0.06), 0.01, n=2)
-        rtube(fr, [sg*0.66, 0.05, -0.55], [sg*0.66, 1.0, -0.05], 0.05, 0.05, up=(1, 0, 0))
-        rbox(acc, [sg*0.66, 1.6, 0.0-0.012], (0.04, 0.3, 0.004), 0.002, n=2)
-    rtube(fr, [-0.66, HB_Y+0.06, -0.05], [0.66, HB_Y+0.06, -0.05], 0.06, 0.06, up=(0, 1, 0))
-    return add_node('PullFrame', add_mesh([(M_STEEL, fr), (M_RUBBER, rub), (M_ACCENT, acc), (M_RUBBER, gr)]))
-PFRAME = pull_frame()
-def hlr_fn(P):
-    s = P['s']; al = 95*s                                         # угол подъёма ног
-    P.update(pelvis=(-0.30*al, 0, 0), spine=(0.20*al, 0, 0), neck=-4+0.14*al, head=0, clav=(14, 14), toe=4,
-             footL=(0.1, 0), footR=(-0.1, 0), hips=(0, 0, 0))
-    rel = mid_shoulder_rel(P)
-    dy = np.sqrt((REACH*0.975)**2-(0.24-0.19)**2)
-    P['hips'] = np.array([0, HB_Y-dy, -0.04*np.sin(np.pi/2*s)])-rel
-    W = body_W(P)
-    for k, sd, sg in (('L', 'Left', 1), ('R', 'Right', -1)):
-        hj = W(sd+'UpLeg')[:3, 3]; Lm = LIMB[(sd, 'leg')]; a = np.radians(al)
-        a_ = np.radians(92*s)                                         # угол ног относительно вертикали (в мире)
-        d = np.array([-sg*0.015, -np.cos(a_), np.sin(a_)])
-        bend = 0.985-0.02*np.sin(np.pi*s)                               # колени чуть мягче в середине подъёма
-        P['foot'+k] = foot_on_bench(hj+d*(Lm['la']+Lm['lb'])*bend, 30-np.degrees(a_), sd, 4)
-        P['knee'+k] = np.array([0, np.sin(a_), np.cos(a_)])
-        P['grip'+k] = np.array([sg*0.24, HB_Y, 0.0])
-        P['elbow'+k] = np.array([sg*1.0, 0, -0.3]); P['axis'+k] = np.array([1.0, 0, 0]); P['palm'+k] = np.array([0, 0.2, 1.0])
-    return P
-animate('hanging_leg_raise', [(0, dict(s=0)), (0.35, dict(s=0)), (1.25, dict(s=1)), (1.5, dict(s=1)), (2.6, dict(s=0))],
-        props_fn=lambda c, N: [(PFRAME, 'show', None)], grip=True, fn=hlr_fn)
 
 # ================= партия 5: жим ногами, подъёмы на носки, гиперэкстензия =================
 def heel_ball(ball, heel, side, yaw):
@@ -1372,3 +1338,5 @@ def hyper_fn(P):
     return P
 animate('back_extension', [(0, dict(s=0)), (0.35, dict(s=0)), (1.5, dict(s=1)), (1.75, dict(s=1)), (2.85, dict(s=0))],
         props_fn=lambda c, N: [(HYP, 'show', None)], hand='soft', fn=hyper_fn, clear=cross_arms)
+
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'core_ex.py')).read())                # пресс и кор

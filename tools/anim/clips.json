@@ -5,18 +5,6 @@
   "prop": "barbell"
  },
  {
-  "name": "dumbbell_curl",
-  "file": "Bicep_Curl.glb",
-  "prop": "dumbbells",
-  "symmetric": false
- },
- {
-  "name": "bicycle_crunch",
-  "file": "Bicycle_Crunch.glb",
-  "prop": "none",
-  "symmetric": false
- },
- {
   "name": "clean_and_jerk",
   "file": "Clean_And_Jerk.glb",
   "prop": "barbell",
@@ -37,12 +25,6 @@
  {
   "name": "pistol_squat",
   "file": "Pistol.glb",
-  "prop": "none",
-  "symmetric": false
- },
- {
-  "name": "plank",
-  "file": "Plank.glb",
   "prop": "none",
   "symmetric": false
  }

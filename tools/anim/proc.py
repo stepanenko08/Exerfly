@@ -67,8 +67,8 @@ def solve(P):
     """P: параметры позы (см. ключи ниже). Возвращает (clip одного кадра, pose)."""
     po = Pose(); D = po.D
     Rp = euler(*P.get('pelvis', (0, 0, 0)))
-    sp = P.get('spine', (0, 0, 0)); Rs = euler(sp[0]/3, sp[1]/3, sp[2]/3)
-    D['Hips'] = Rp; D['Spine'] = Rp@Rs; D['Spine1'] = D['Spine']@Rs; D['Spine2'] = D['Spine1']@Rs
+    sp = P.get('spine', (0, 0, 0)); sw = P.get('spw', (1/3, 1/3, 1/3)); R3 = [euler(sp[0]*w_, sp[1]*w_, sp[2]*w_) for w_ in sw]    # spw — доли сгиба: поясница, середина, грудной отдел
+    D['Hips'] = Rp; D['Spine'] = Rp@R3[0]; D['Spine1'] = D['Spine']@R3[1]; D['Spine2'] = D['Spine1']@R3[2]
     D['Neck'] = D['Spine2']@Rx(P.get('neck', 0)); D['Head'] = D['Neck']@Rx(P.get('head', 0))
     cl = P.get('clav', (0, 0))
     rt = P.get('retract', 0)                                       # сведение лопаток (плечи назад)
