@@ -104,7 +104,7 @@ EXERFLY.EXERCISES = [
     model: { target: '0m 1m 0m', orbit: '20deg 80deg 4.8m', max: '7m', variants: [{ anim: 'lateral_raise', label: 'classic' }] } },
   { id: 'face-pull', group: 'shoulders', level: 1, equipment: ['cable'], sets: '3', reps: '15', rest: 60,
     muscles: { primary: ['shoulders', 'traps'], secondary: [] },
-    model: { target: '0m 1.1m 0.62m', orbit: '-55deg 83deg 5.6m', max: '9m', variants: [{ anim: 'face_pull', label: 'classic' }] } },
+    model: { target: '0m 1.1m 0.3m', orbit: '55deg 83deg 6m', max: '9m', variants: [{ anim: 'face_pull', label: 'classic' }] } },
 
   /* ---------- руки ---------- */
   { id: 'barbell-curl', group: 'arms', level: 1, equipment: ['barbell'], sets: '3', reps: '10–12', rest: 60,
@@ -169,7 +169,7 @@ EXERFLY.BREATH = {
   plank: 's',
   deadlift: 'i0 e.5',
   lunge: 'i0 e.223 i.472 e.723', lunge_bodyweight: 'i0 e.223 i.472 e.723',
-  overhead_press: 'e0 i.424',
+  overhead_press: 'e0 i.415',
   lateral_raise: 'e0 i.408',
   incline_dumbbell_press: 'e0 i.375',
   romanian_deadlift: 'i0 e.56',

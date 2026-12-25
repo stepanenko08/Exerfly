@@ -15,7 +15,7 @@ def add_bytes(b, target=None):
     off = len(blob); blob.extend(b)
     dst.bufferViews.append(BufferView(buffer=0, byteOffset=off, byteLength=len(b), target=target)); return len(dst.bufferViews)-1
 def add_acc(arr, typ, minmax=False, comp=5126, target=None):
-    arr = np.ascontiguousarray(arr, dtype={5126: '<f4', 5125: '<u4'}[comp]); bv = add_bytes(arr.tobytes(), target)
+    arr = np.ascontiguousarray(arr, dtype={5126: '<f4', 5125: '<u4', 5123: '<u2'}[comp]); bv = add_bytes(arr.tobytes(), target)
     a = Accessor(bufferView=bv, componentType=comp, count=int(arr.shape[0]), type=typ)
     if minmax:
         a.min = [float(x) for x in (arr.min(0) if arr.ndim > 1 else [arr.min()])]
@@ -29,7 +29,7 @@ def add_mesh(groups):
     for m, g in groups:
         P, N, I = g.arrays()
         prims.append(Primitive(attributes=Attributes(POSITION=add_acc(P, 'VEC3', True, target=34962), NORMAL=add_acc(N, 'VEC3', target=34962)),
-                               indices=add_acc(I, 'SCALAR', False, 5125, 34963), material=m, mode=4))
+                               indices=add_acc(I, 'SCALAR', False, 5123 if len(P) < 65535 else 5125, 34963), material=m, mode=4))
     dst.meshes.append(Mesh(name='mesh', primitives=prims)); return len(dst.meshes)-1
 HID = [1e-4]*3
 def add_node(name, mesh=None, t=(0, 0, 0), children=None, top=True):

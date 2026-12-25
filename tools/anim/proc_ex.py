@@ -153,6 +153,54 @@ def lunge_bw_fn(P):                                                  # тот ж
     return P
 animate('lunge_bodyweight', [(0, dict(_u=0.0)), (LG_T, dict(_u=1.0)), (2*LG_T, dict(_u=0.0))], hand=RELAX, fn=lunge_bw_fn, clear=hands_on_hips, live=True)
 
+# ---------------- штанги и блины ----------------
+MARK = __import__('json').load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logo_mark.json')))
+def wings(g, c, w, ex, ey):
+    """Логотип сайта (три крыла) шириной w, плоско в точке c; ex, ey — «вправо» и «вверх» для зрителя."""
+    ex, ey = nz(ex), nz(ey); n = np.cross(ex, ey)
+    for m_ in MARK:
+        p = np.array(m_['p'])*w; P3 = np.asarray(c, float)+np.outer(p[:, 0], ex)+np.outer(p[:, 1], ey); I = []
+        for t in m_['t']: I += t if np.dot(np.cross(P3[t[1]]-P3[t[0]], P3[t[2]]-P3[t[0]]), n) > 0 else [t[0], t[2], t[1]]
+        g._add(P3, [n]*len(P3), I)
+M_KNURL = mat('Knurled steel', (0.24, 0.245, 0.255), 0.8, 0.5); M_BUMP = mat('Bumper rubber', (0.030, 0.030, 0.033), 0.0, 0.70); M_HUB = mat('Hub steel', (0.55, 0.56, 0.58), 0.95, 0.32); M_LOCK = mat('Lock collar', (0.05, 0.052, 0.058), 0.5, 0.4)
+def lathe(g, x0, pts, seg=56, sharp=38):
+    """Тело вращения вокруг оси X: pts — профиль (x, радиус) слева направо; мягкие переходы сглажены, острые грани — чёткие."""
+    p = np.array(pts, float); p[:, 0] += x0; t = np.diff(p, axis=0); n = np.stack([-t[:, 1], t[:, 0]], 1); n /= np.linalg.norm(n, axis=1, keepdims=True); m = len(t); cs = np.cos(np.radians(sharp))
+    th = np.linspace(0, 2*np.pi, seg, endpoint=False); c, q = np.cos(th), np.sin(th); P, N, I, last = [], [], [], None
+    def ring(pt, nn): P.append(np.stack([np.full(seg, pt[0]), pt[1]*c, pt[1]*q], 1)); N.append(np.stack([np.full(seg, nn[0]), nn[1]*c, nn[1]*q], 1)); return (len(P)-1)*seg
+    for i in range(m):                                                  # на гладких переходах кольцо вершин общее
+        A_ = last if last is not None else ring(p[i], n[i]); sm = i < m-1 and n[i]@n[i+1] > cs; B_ = ring(p[i+1], nz(n[i]+n[i+1]) if sm else n[i]); last = B_ if sm else None
+        for j in range(seg):
+            k = (j+1) % seg
+            for tr, rad in (((A_+j, A_+k, B_+j), p[i][1]), ((A_+k, B_+k, B_+j), p[i+1][1])):
+                if rad > 1e-6: I += tr
+    P, N, I = np.vstack(P), np.vstack(N), np.array(I).reshape(-1, 3); kr = np.cross(P[I[:, 1]]-P[I[:, 0]], P[I[:, 2]]-P[I[:, 0]]); fl = np.einsum('ij,ij->i', kr, N[I].sum(1)) < 0; I[fl] = I[fl][:, [0, 2, 1]]; g._add(P, N, I.ravel())
+def rim(w, R, b, k=4):
+    """Скруглённый обод: дуга радиуса b на левом и правом краю."""
+    A = np.linspace(0, np.pi/2, k+1); return [(-w/2+b-b*np.cos(t), R-b+b*np.sin(t)) for t in A], [(w/2-b+b*np.sin(t), R-b+b*np.cos(t)) for t in A]
+def bumper(gr, x, w, R, hub=0.0255, faces=(-1, 1)):
+    """Обрезиненный блин: скруглённый обод, утопленное поле, стальная втулка, оранжевая кромка и крылья логотипа на видимых сторонах faces."""
+    rub, steel, acc = gr; k = R/0.225; d = min(0.007*k+0.001, w*0.22); a_, b_ = rim(w, R, min(0.010*k+0.001, w*0.3)); r1, r2, rh = R-0.026*k, R-0.033*k, max(0.078*k, hub+0.018); r3 = rh+0.008*k; rs = hub+(rh-hub)*0.62
+    L = [(-w/2, rs), (-w/2, rh), (-w/2+d, r3), (-w/2+d, r2), (-w/2, r1)]; lathe(rub, x, L+a_+b_+[(-q[0], q[1]) for q in L[::-1]], seg=56 if R > 0.2 else 40)
+    lathe(steel, x, [(-w/2-0.0015, hub), (-w/2-0.0015, rs-0.002), (-w/2, rs), (w/2, rs), (w/2+0.0015, rs-0.002), (w/2+0.0015, hub)], seg=40)
+    lathe(acc, x, [(-0.0008, R+0.0004), (0.0008, R+0.0004)] if w < 0.03 else [(-0.0022, R+0.0004), (0.0022, R+0.0004)])                                  # тонкая линия по ободу
+    for sg in faces:
+        f = sg*(w/2-d+0.0006); ring = [(f, r2-0.007*k), (f, r2-0.0025*k)]; lathe(acc, x, ring if sg < 0 else ring[::-1])
+        for up in (-1, 1): wings(acc, [x+f+sg*0.0004, up*(r3+r2-0.008*k)/2, 0], 0.092*k, (0, 0, -sg*up), (0, up, 0))
+def olympic_bar():
+    """Олимпийский гриф 2,2 м: насечка, втулки с буртиком и проточками, два блина 45 см с каждой стороны и замок."""
+    ch, kn, hb, rub, acc, lk = (Geo() for _ in range(6)); ch.cyl([0, 0, 0], [1, 0, 0], BAR_R, 1.32, seg=24)
+    kn.cyl([0, 0, 0], [1, 0, 0], BAR_R+0.0004, 0.12, seg=24)
+    for sg in (-1, 1):
+        for x0, x1 in ((0.165, 0.452), (0.460, 0.630)): kn.cyl([sg*(x0+x1)/2, 0, 0], [1, 0, 0], BAR_R+0.0004, x1-x0, seg=24)
+        S = [(0.650, 0.014), (0.650, 0.032), (0.653, 0.036), (0.671, 0.036), (0.674, 0.033), (0.676, 0.025), (0.900, 0.025), (0.901, 0.0238), (0.907, 0.0238), (0.908, 0.025), (1.030, 0.025), (1.031, 0.0238), (1.037, 0.0238), (1.038, 0.025), (1.095, 0.025), (1.100, 0.021), (1.100, 0.0)]
+        lathe(ch, 0, S if sg > 0 else [(-x, q) for x, q in S[::-1]], seg=36)
+        cap = [(1.1006, 0.0195), (1.1006, 0.0165)]; lathe(acc, 0, cap if sg > 0 else [(-x, q) for x, q in cap[::-1]], seg=32); wings(acc, [sg*1.1006, 0, 0], 0.021, (0, 0, -sg), (0, 1, 0))
+        bumper((rub, hb, acc), sg*0.7265, 0.053, 0.225, faces=(-sg,)); bumper((rub, hb, acc), sg*0.7765, 0.043, 0.225, faces=(sg,))
+        K = [(-0.015, 0.0255), (-0.015, 0.040), (-0.012, 0.043), (0.012, 0.043), (0.015, 0.040), (0.015, 0.0255)]; lathe(lk, sg*0.817, K, seg=36); lathe(acc, sg*0.817, [(-0.004, 0.0434), (0.004, 0.0434)], seg=36)
+    return add_mesh([(mid['Chrome'], ch), (M_KNURL, kn), (M_HUB, hb), (M_BUMP, rub), (M_ACCENT, acc), (M_LOCK, lk)])
+dst.nodes[BAR].mesh = olympic_bar()
+
 # ---------------- жим штанги стоя ----------------
 def arm_fk(P, k, u, l):
     """Рука по направлениям: u — плечо (от плеча к локтю), l — предплечье; кисть и локоть получаются сами."""
@@ -170,62 +218,70 @@ def smooth_poles(fn, sig=3.0, n=41):
     from scipy.ndimage import gaussian_filter1d
     S_ = np.linspace(0, 1, n); T = gaussian_filter1d(np.array([fn(q) for q in S_]), sig, axis=0, mode='nearest'); WARN.clear()
     return lambda s: [nz([np.interp(s, S_, T[:, k, i]) for i in range(3)]) for k in (0, 1)]
-OHP_FEET = dict(footL=(0.13, 0.05), footR=(-0.13, 0.05), toe=10)
-_oS = body_W(dict(STAND, footL=(0.13, 0.05), footR=(-0.13, 0.05))); OHP_GRIP = (_oS('LeftArm')[0, 3]-_oS('RightArm')[0, 3])/2+0.110   # чуть шире плеч
-_o_lean = _PC([0, 0.12, 0.5, 0.8, 1], [0.75, 1, 0.75, 0.15, 0]); _o_head = _PC([0, 0.1, 0.45, 0.75, 1], [0.7, 1, 1, 0.15, 0])
+_oS = body_W(dict(STAND, footL=(0.18, 0.05), footR=(-0.18, 0.05))); _oX = (_oS('LeftArm')[0, 3]-_oS('RightArm')[0, 3])/2
+OHP_FEET = dict(footL=(_oX+0.070, 0.05), footR=(-_oX-0.070, 0.05), toe=14, kneeout=3)      # ноги чуть шире плеч
+OHP_GRIP = _oX+0.062                                                 # хват на ширине плеч (по внешнему краю дельт)
+_o_lean = _PC([0, 0.12, 0.5, 0.8, 1], [0.8, 1, 0.75, 0.15, 0]); _o_head = _PC([0, 0.1, 0.45, 0.75, 1], [0.9, 1, 0.9, 0.15, 0])
 OHP_DC = 0.0                                                            # плечевые суставы скелета чуть разной высоты — вверху руки одинаково прямые
 def ohp_body(s):
-    """Ноги прямые; пока гриф идёт мимо лица, грудь чуть вверх и голова отведена назад, потом голова возвращается под гриф."""
+    """Ноги прямые, чуть шире плеч; пока гриф идёт мимо лица, грудь чуть вверх и голова отведена назад, потом голова возвращается под гриф."""
     ln, hd = float(_o_lean(s)), float(_o_head(s)); up = np.clip((s-0.45)/0.55, 0, 1); up = up*up*(3-2*up)
-    P = dict(OHP_FEET, hips=(0, 0.9, 0.012*ln), pelvis=(-1.5*ln, 0, 0), spine=(-5*ln, 0, 0), neck=-7*hd+3*up, head=-9*hd+2*up, clav=(3+13*up, 3+13*up+OHP_DC*up))
+    P = dict(OHP_FEET, hips=(0, 0.9, 0.012*ln), pelvis=(-1.5*ln, 0, 0), spine=(-5*ln, 0, 0), neck=-13*hd+3*up, head=8*hd+2*up, clav=(2+12*up, 2+12*up+OHP_DC*up))
     P['hips'] = hips_for_knee(P, 'Left', 174); return P
-def _ohp_path(n=41):
-    """Гриф: старт на верху груди под подбородком (по коже), вверх почти по прямой в ~2 см от лица, вверху — над плечами."""
-    SS = np.linspace(0, 1, n); R_HT = R_TRUNK | region('Head'); Z, Y, NEED = [], [], []; W1 = body_W(ohp_body(1.0)); S1 = (W1('LeftArm')[:3, 3]+W1('RightArm')[:3, 3])/2; dx = OHP_GRIP-W1('LeftArm')[0, 3]
-    yt = S1[1]+np.sqrt((REACH*0.9955)**2-dx**2); zt = S1[2]+0.012; W0 = body_W(ohp_body(0.0)); S0 = (W0('LeftArm')[:3, 3]+W0('RightArm')[:3, 3])/2; y0 = S0[1]+OHP_RACK
-    z0 = touch(skin(W0, R_TRUNK), [0, y0, 0], (0, 0, 1), 0.17)+0.006
-    for s in SS:
-        y = y0+(yt-y0)*s; w = np.clip((s-0.5)/0.5, 0, 1); w = w*w*(3-2*w); V = skin(body_W(ohp_body(s)), R_HT); need = touch(V, [0, y, 0], (0, 0, 1), 0.12)+0.022*min(1, s/0.08)+0.006 if y < V[:, 1].max()+0.03 else -1.0
-        Y.append(y); NEED.append(need); Z.append(max(need, z0+(zt-z0)*w))
-    z = np.array(Z); z = np.array([max(z[max(0, i-3):i+4]) for i in range(n)]); z[0] = z0; z = _gf(z, 2.2, mode='nearest'); z[0] = Z[0]; z[1] = (z[0]+z[2])/2; z[-1] = zt; z[-2] = (z[-1]+z[-3])/2
-    print('  overhead press: grip half %.3f, bar y %.3f..%.3f z %s, min face gap %.0f mm' % (OHP_GRIP, Y[0], Y[-1], z[::8].round(3), 1000*min(a_-b_ for a_, b_, q in zip(z, NEED, SS) if b_ > -1)+6)); WARN.clear()
-    return SS, np.array(Y), z
-OHP_RACK = 0.070; OHP_S, OHP_Y, OHP_Z = _ohp_path()
-def elbow_under(S, G, sg, fwd=0.012, wx=0.35):
-    """Локоть, при котором предплечье стоит почти вертикально под грифом (вид сбоку — локоть на fwd впереди грифа)."""
-    la = LIMB[('Left', 'arm')]['la']; lb = REACH-la-0.012; d = G-S; L = np.clip(np.linalg.norm(d), abs(lb-la)+1e-3, (la+lb)*0.9995); u = nz(d); ca = (la*la+L*L-lb*lb)/(2*la*L); C = S+u*la*ca; r = la*np.sqrt(max(0, 1-ca*ca))
-    e1 = nz(np.cross(u, [0, 0, 1.0])); e2 = np.cross(u, e1); T = np.radians(np.arange(0, 360, 2)); D = np.outer(np.cos(T), e1)+np.outer(np.sin(T), e2); E = C+r*D
-    c = (E[:, 2]-G[2]-fwd)**2+wx*(sg*E[:, 0]-sg*G[0])**2+0.02*(E[:, 1]-S[1]+la)**2+10*np.minimum(0, sg*E[:, 0]-abs(S[0])-0.015)**2
-    return D[c.argmin()]
+OHP_W = (-26, -6); OHP_FWD = 0.170; OHP_LOW = 0.120                                    # запястье внизу / вверху; старт — на 12 см выше плечевых суставов (верх груди, под подбородком)
+def _ohp_table(n=41):
+    """Гриф: от верха груди почти по прямой вверх в 2–3 см от лица, вверху — над плечами."""
+    SS = np.linspace(0, 1, n); R_HT = R_TRUNK | region('Head'); W1 = body_W(ohp_body(1.0)); S1 = (W1('LeftArm')[:3, 3]+W1('RightArm')[:3, 3])/2; W0 = body_W(ohp_body(0.0)); S0 = (W0('LeftArm')[:3, 3]+W0('RightArm')[:3, 3])/2
+    dx = OHP_GRIP-_oX; zt = S1[2]+0.045; yt = S1[1]+np.sqrt((REACH*0.998)**2-dx**2-0.045**2); y0 = S0[1]+OHP_LOW; Y = y0+(yt-y0)*SS; need = []
+    for s, y in zip(SS, Y): V = skin(body_W(ohp_body(s)), R_HT); need.append(touch(V, [0, y, 0], (0, 0, 1), 0.10) if y < V[:, 1].max()+0.02 else -1.0)
+    need = np.array(need); face = max(need.max()+0.024, S1[2]+OHP_FWD); z0 = max(need[0]+0.014, face-0.058); top = SS[need > -1].max()
+    w = np.clip(SS/0.16, 0, 1); w = w*w*(3-2*w); q = np.clip((SS-top)/(1-top), 0, 1); q = q*q*(3-2*q); z = z0+(face-z0)*w; z = z+(zt-z)*q; z = np.maximum(z, need+0.010); z = np.r_[z[0], _gf(z, 1.5, mode='nearest')[1:-1], z[-1]]
+    print('  overhead press: feet %.3f grip %.3f, bar y %.3f..%.3f z %s, face gap min %.0f mm' % (OHP_FEET['footL'][0], OHP_GRIP, Y[0], Y[-1], z[::5].round(3), (z-need)[need > -1].min()*1000)); WARN.clear()
+    return SS, Y, z
+OHP_S, OHP_Y, OHP_Z = _ohp_table()
 OHP_POLE = None
+def elbow_under(S, G, sg):
+    """Локоть под грифом: сбоку предплечье вертикально, спереди — насколько позволяет длина плеча."""
+    u = nz(G-S); la = LIMB[('Left', 'arm')]['la']; lb = REACH-la-0.010; L = np.clip(np.linalg.norm(G-S), abs(lb-la)+1e-3, (la+lb)*0.9995); ca = np.clip((la*la+L*L-lb*lb)/(2*la*L), -1, 1); C = S+u*la*ca; r = la*np.sqrt(1-ca*ca)
+    e1 = nz(np.cross(u, [0, 0, 1.0])); e2 = np.cross(u, e1); T = np.radians(np.arange(0, 360, 2)); D = np.outer(np.cos(T), e1)+np.outer(np.sin(T), e2); E = C+r*D
+    c = (E[:, 2]-G[2]-0.012)**2+0.12*(sg*E[:, 0]-sg*G[0])**2+0.02*(E[:, 1]-S[1]+la)**2+10*np.minimum(0, sg*E[:, 0]-abs(S[0])-0.015)**2; return D[c.argmin()]
 def ohp_fn(P):
-    s = P['s']; P.update(ohp_body(s)); b = np.array([0, np.interp(s, OHP_S, OHP_Y), np.interp(s, OHP_S, OHP_Z)]); e = np.clip(s/0.6, 0, 1); e = e*e*(3-2*e)
+    s = P['s']; P.update(ohp_body(s)); b = np.array([0, np.interp(s, OHP_S, OHP_Y), np.interp(s, OHP_S, OHP_Z)])
     for i, (k, sd, sg) in enumerate((('L', 'Left', 1), ('R', 'Right', -1))):
-        P['grip'+k] = b+np.array([sg*OHP_GRIP, 0, 0]); P['axis'+k] = np.array([1.0, 0, 0]); P['palm'+k] = nz(np.array([0, 0.5, 1.0])); P['wrist'+k] = -38*(1-e)-6
+        P['grip'+k] = b+np.array([sg*OHP_GRIP, 0, 0]); P['axis'+k] = np.array([1.0, 0, 0]); P['palm'+k] = nz(np.array([0, 0.3, 1.0])); P['wrist'+k] = OHP_W[0]+(OHP_W[1]-OHP_W[0])*s
         P['elbow'+k] = OHP_POLE(s)[i] if OHP_POLE else elbow_under(shoulder(P, sd), P['grip'+k], sg)
     return P
 OHP_POLE = smooth_poles(lambda q: [ohp_fn(dict(s=q))['elbow'+k] for k in 'LR'], 2.0)
-def _ohp_len():                                                         # разница выпрямления рук вверху (Л − П), м
-    P = ohp_fn(dict(STAND, s=1.0)); TW_PREV.clear(); c, _ = solve_grip(P); W = rig.world(c, 0); TW_PREV.clear(); WARN.clear()
-    return np.subtract(*[np.linalg.norm(W(q+'Hand')[:3, 3]-W(q+'Arm')[:3, 3]) for q in ('Left', 'Right')])
-for _ in range(6): OHP_DC = float(np.clip(OHP_DC-_ohp_len()/0.0026, -3, 3))
-print('  overhead press: right shoulder %.2f°, arms differ %.1f mm' % (OHP_DC, _ohp_len()*1000))
-animate('overhead_press', [(0, dict(s=0)), (0.35, dict(s=0)), (1.5, dict(s=1)), (1.7, dict(s=1)), (3.2, dict(s=0))],
-        props_fn=bar_track, grip=True, fn=ohp_fn)
+def short_bar():
+    """Короткая фиксированная штанга из зала: длина 1,25 м, обрезиненные головки с логотипом. Ось X, центр — середина грифа."""
+    ch, kn, hd, ac, hb = (Geo() for _ in range(5)); ch.cyl([0, 0, 0], [1, 0, 0], BAR_R, 1.0, seg=24)
+    for sg in (-1, 1):
+        kn.cyl([sg*0.25, 0, 0], [1, 0, 0], BAR_R+0.0004, 0.26, seg=24)                          # насечка под ладони
+        lathe(hb, sg*0.478, [(-0.013, 0.014), (-0.013, 0.024), (-0.010, 0.027), (0.010, 0.027), (0.013, 0.024)], seg=32)                    # втулка
+        a_, b_ = rim(0.130, 0.112, 0.018, 6); H = [(-0.065, 0.0), (-0.065, 0.094)]+a_[1:]+b_[:-1]+[(0.065, 0.094), (0.065, 0.074), (0.061, 0.070), (0.061, 0.0)]
+        lathe(hd, sg*0.555, H if sg > 0 else [(-x, q) for x, q in H[::-1]])
+        lathe(ac, sg*0.555, [(-0.0022, 0.1124), (0.0022, 0.1124)]); f = sg*0.6164; R_ = [(f, 0.0640), (f, 0.0675)]; lathe(ac, 0, R_[::-1] if sg > 0 else R_); wings(ac, [f, 0, 0], 0.080, (0, 0, -sg), (0, 1, 0))
+    return add_node('BarbellShort', add_mesh([(mid['Chrome'], ch), (M_KNURL, kn), (M_BUMP, hd), (M_ACCENT, ac), (M_HUB, hb)]))
+SBAR = short_bar()
+def sbar_track(clip, N): return [(SBAR,)+q[1:] for q in bar_track(clip, N)]
+animate('overhead_press', [(0, dict(s=0)), (0.35, dict(s=0)), (1.5, dict(s=1)), (1.7, dict(s=1)), (3.3, dict(s=0))],
+        props_fn=sbar_track, grip=True, fn=ohp_fn)
 
 # ---------------- махи гантелями в стороны ----------------
-LAT_FWD = 16; LAT_BEND = 14                                        # плоскость лопатки (° вперёд) и постоянный мягкий сгиб в локте
+LAT_FWD = 20                                                       # плоскость лопатки (° вперёд)
 def lateral_fn(P):
-    a = P['a']; P.update(footL=(0.12, 0.05), footR=(-0.12, 0.05), toe=9, hips=(0, 0.9, -0.012), pelvis=(4-1.0*a, 0, 0), spine=(3-1.5*a, 0, 0), neck=-4, head=-2, clav=(6*a*a, 6*a*a))
-    P['hips'] = hips_for_knee(P, 'Left', 168)
-    th = np.radians(11+80*a); ph = np.radians(LAT_FWD*(0.25+0.75*min(1, a*1.6))); bd = np.radians(LAT_BEND-3*(1-a))
+    """Корпус слегка наклонён, плечи опущены; ведёт локоть: он выше запястья, мизинец выше большого пальца; не выше параллели."""
+    a = P['a']; P.update(footL=(0.13, 0.05), footR=(-0.13, 0.05), toe=9, hips=(0, 0.9, -0.030), pelvis=(8, 0, 0), spine=(5, 0, 0), neck=-7, head=-4, clav=(-3, -3))
+    P['hips'] = hips_for_knee(P, 'Left', 165)
+    th = np.radians(9+82*a); ph = np.radians(LAT_FWD); bd = np.radians(14+8*a)                   # отведение плеча, сгиб локтя
     for k, sg in (('L', 1), ('R', -1)):
-        u = np.array([sg*np.sin(th)*np.cos(ph), -np.cos(th), np.sin(th)*np.sin(ph)])          # плечо: от бедра до уровня плеча
-        f = np.array([0, 0, 1.0])-u[2]*u; f = nz(f)                                           # сгиб — вперёд, локоть всё время смотрит назад
-        l = np.cos(bd)*u+np.sin(bd)*f; l = nz(l+np.array([0, -0.02*a, 0]))                    # кисть не выше локтя
+        fw = 0.10*(1-a)                                                                        # внизу руки висят чуть впереди бёдер
+        u = nz(np.array([sg*np.sin(th)*np.cos(ph), -np.cos(th), np.sin(th)*np.sin(ph)+fw]))
+        f = np.array([0, 0, 1.0])-u[2]*u; f = nz(f); l = np.cos(bd)*u+np.sin(bd)*f; l = nz(l+np.array([0, -0.17*a, 0]))      # кисть ниже локтя
         _, u, l = arm_fk(P, k, u, l)
-        n = np.array([-sg*np.cos(th), -np.sin(th), 0.0]); n = nz(n-np.dot(n, l)*l)            # ладонь: внизу к бедру, вверху в пол
-        P['palm'+k] = n; x = nz(np.cross(l, n)); x = x*np.sign(x[2]); P['axis'+k] = nz(x+np.array([0, 0, 0.9]))      # гантель почти вдоль взгляда, без излома в запястье
+        n = np.array([-sg*np.cos(th), -np.sin(th), -0.35*(1-a)]); n = nz(n-np.dot(n, l)*l)
+        x = nz(np.cross(l, n)); x = x*np.sign(x[2]); x = nz(x+np.array([0, 0, 0.6])); P['palm'+k] = n
+        P['axis'+k] = nz(np.array([x[0], x[1]*(1-0.6*a)-0.26*a, x[2]]))                        # большой палец ниже мизинца
     return P
 animate('lateral_raise', [(0, dict(a=0)), (0.35, dict(a=0)), (1.45, dict(a=1)), (1.65, dict(a=1)), (3.25, dict(a=0))],
         props_fn=dumbbell_track, fn=lateral_fn, clear='dumbbells')
@@ -581,14 +637,13 @@ def flat_bench(name, x=0.0, z=0.0, across=False):
 
 def ez_bar():
     """Короткий гриф с небольшими блинами (для разгибаний лёжа). Ось X, центр — середина грифа."""
-    b, pl, cl = Geo(), Geo(), Geo()
-    b.cyl([0, 0, 0], [1, 0, 0], 0.0135, 0.98)
+    ch, kn, hb, rub, ac, lk = (Geo() for _ in range(6)); ch.cyl([0, 0, 0], [1, 0, 0], 0.0135, 0.95, seg=24)
     for sg in (-1, 1):
-        b.cyl([sg*0.55, 0, 0], [1, 0, 0], 0.024, 0.16)
-        cl.cyl([sg*0.475, 0, 0], [1, 0, 0], 0.032, 0.025)
-        pl.cyl([sg*0.515, 0, 0], [1, 0, 0], 0.115, 0.032, seg=40)
-        pl.cyl([sg*0.55, 0, 0], [1, 0, 0], 0.095, 0.03, seg=40)
-    return add_node('EZBar', add_mesh([(mid['Chrome'], b), (M_RUBBER, pl), (M_ACCENT, cl)]))
+        kn.cyl([sg*0.17, 0, 0], [1, 0, 0], 0.0139, 0.24, seg=24)
+        S = [(0.462, 0.0135), (0.462, 0.028), (0.465, 0.031), (0.482, 0.031), (0.485, 0.024), (0.626, 0.024), (0.630, 0.020), (0.630, 0.0)]; lathe(ch, 0, S if sg > 0 else [(-x, q) for x, q in S[::-1]], seg=32)
+        bumper((rub, hb, ac), sg*0.5075, 0.034, 0.115, 0.0245, faces=(-sg,)); bumper((rub, hb, ac), sg*0.5415, 0.028, 0.095, 0.0245, faces=(sg,))
+        lathe(lk, sg*0.572, [(-0.011, 0.0245), (-0.011, 0.034), (-0.008, 0.037), (0.008, 0.037), (0.011, 0.034), (0.011, 0.0245)], seg=32); lathe(ac, sg*0.572, [(-0.003, 0.0374), (0.003, 0.0374)], seg=32)
+    return add_node('EZBar', add_mesh([(mid['Chrome'], ch), (M_KNURL, kn), (M_HUB, hb), (M_BUMP, rub), (M_ACCENT, ac), (M_LOCK, lk)]))
 EZB = ez_bar()
 def ez_track(clip, N):
     t = []; r = []
@@ -626,14 +681,6 @@ animate('dumbbell_fly', [(0, dict(s=0)), (0.35, dict(s=0)), (1.5, dict(s=1)), (1
         props_fn=lambda c, N: [(FB_SUP, 'show', None)]+dumbbell_track(c, N), grip=True, fn=fly_fn)
 
 # ---------------- жим штанги лёжа ----------------
-MARK = __import__('json').load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logo_mark.json')))
-def wings(g, c, w, ex, ey):
-    """Логотип сайта (три крыла) шириной w, плоско в точке c; ex, ey — «вправо» и «вверх» для зрителя."""
-    ex, ey = nz(ex), nz(ey); n = np.cross(ex, ey)
-    for m_ in MARK:
-        p = np.array(m_['p'])*w; P3 = np.asarray(c, float)+np.outer(p[:, 0], ex)+np.outer(p[:, 1], ey); I = []
-        for t in m_['t']: I += t if np.dot(np.cross(P3[t[1]]-P3[t[0]], P3[t[2]]-P3[t[0]]), n) > 0 else [t[0], t[2], t[1]]
-        g._add(P3, [n]*len(P3), I)
 BP = lie_fit(dict(hips=(0, FB_TOP+0.12, 0), pelvis=(-90, 0, 0), spine=(-15, 0, 0), neck=4, head=0, retract=6, live=0.3,
                   footL=(0.31, 0.50), footR=(-0.31, 0.50), toe=16, kneeout=12), FB_TOP)
 BP_FL = 32; BP_DROP = 0.135                                        # плечо ~30° к корпусу; локоть не ниже плеча больше чем на 13,5 см
