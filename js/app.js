@@ -32,8 +32,17 @@
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* хранилище недоступно */ } }
   };
+  /* ?lang=en в ссылке: открыть этот язык, запомнить и убрать из адреса, чтобы ручное переключение не сбивалось */
+  function linkLang() {
+    const url = new URL(location.href), lang = url.searchParams.get('lang');
+    if (!LANGS.includes(lang)) return null;
+    store.set('exerfly-lang', lang);
+    url.searchParams.delete('lang');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    return lang;
+  }
   const S = {
-    lang: LANGS.includes(store.get('exerfly-lang')) ? store.get('exerfly-lang') : DEFAULT_LANG,
+    lang: linkLang() || (LANGS.includes(store.get('exerfly-lang')) ? store.get('exerfly-lang') : DEFAULT_LANG),
     q: '', group: null, speed: 1, who: store.get('exerfly-character') === 'f' ? 'f' : 'm', glow: false, /* подсветка мышц в 3D временно выключена */ muscles: new Set(), equipment: new Set(), levels: new Set(), only3d: false, panel: false, tbCollapsed: null, favOnly: false
   };
   /* что показывать в карточках: видео (петли движения) или только фото — настройка этого устройства, переключается в профиле */
