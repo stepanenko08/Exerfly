@@ -1,0 +1,8 @@
+<!doctype html><html><head><style>html,body{margin:0;background:transparent}model-viewer{width:1280px;height:1120px;background:transparent;--poster-color:transparent;--progress-bar-color:transparent}</style>
+<script type="module" src="model-viewer.min.js"></script></head><body>
+<model-viewer id="mv" animation-crossfade-duration="0" shadow-intensity="1" shadow-softness="0.8" exposure="1" interaction-prompt="none" max-camera-orbit="auto auto 30m" interpolation-decay="1"></model-viewer>
+<script>
+const mv=document.getElementById('mv'),raf=()=>new Promise(requestAnimationFrame);
+window.load=async s=>{customElements.get('model-viewer').minimumRenderScale=1;let ok=0;mv.addEventListener('load',()=>ok=1,{once:true});mv.src=s;for(let i=0;i<900&&!ok;i++)await new Promise(r=>setTimeout(r,100));return ok};
+window.shot=async(a,f,o,t,fov)=>{mv.animationName=a;await raf();mv.play();await raf();await raf();mv.pause();mv.currentTime=mv.duration*f;mv.cameraOrbit=o;mv.cameraTarget=t;mv.fieldOfView=fov;await mv.updateComplete;mv.jumpCameraToGoal();for(let i=0;i<4;i++)await raf();return mv.toDataURL('image/png')};
+</script></body></html>

@@ -2,6 +2,13 @@
 
 Результат: `img/ex/<id>-m.webp` и `<id>-f.webp` (480×360, прозрачный фон) + id в `EXERFLY.THUMBS` в js/data.js.
 
+## Фото — новый способ (25.12.2026), пользоваться им
+В эту папку положить `m.glb`, `f.glb`, `model-viewer.min.js` и запустить здесь `python3 -m http.server 8790`, затем
+`python3 photos.py ../../js/data.js [id ...]` → webp/ (72 фото за ~4 мин; без id — все). Скопировать в img/ex/ и поменять EXERFLY.THUMB_V в js/data.js, иначе браузер какое-то время показывает старые.
+Момент движения и угол камеры — MOMENT, обрезка высоких стоек сверху — CUT, остальной ракурс — model.orbit из data.js.
+Видео в карточках временно выключено: EXERFLY.CARD_VIDEO = false в js/data.js (вернуть — true, после пересъёмки петель).
+
+## Старый способ (кадр 640x560)
 1. В эту папку положить `m.glb` (= models/exercises.glb), `f.glb` (= models/exercises_f.glb) и `model-viewer.min.js` (sources-3d/render/).
 2. `python3 -m http.server 8790` в этой папке.
 3. `python3 shoot.py '[["squat","squat","35deg 78deg 4.4m","0m 0.8m 0m","30deg",null], ...]'`
