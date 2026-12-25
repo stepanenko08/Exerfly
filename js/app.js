@@ -1390,7 +1390,7 @@
       <div class="ava-photo"><button type="button" class="btn" data-up>${esc(a.avaUpload)}</button><button type="button" class="linkbtn" data-rm>${esc(a.avaRemove)}</button><input type="file" accept="image/*" hidden></div>
       <p class="acc-err" role="alert"></p>
       <div class="ava-set" role="group" aria-label="${esc(a.avaColor)}">${Object.entries(AV.COLORS).map(([k, v]) => `<button type="button" class="ava-color" data-c="${k}" style="background:${v}" aria-label="${esc(a.avaColors[k])}" title="${esc(a.avaColors[k])}"></button>`).join('')}</div>
-      <div class="ava-set" role="group" aria-label="${esc(a.avaIcon)}">${['', ...Object.keys(AV.ICONS)].map(k => `<button type="button" class="ava-pick" data-i="${k}" aria-label="${esc(k ? a.avaNames[k] : a.avaLetter)}" title="${esc(k ? a.avaNames[k] : a.avaLetter)}">${k ? AV.icon(k) : esc(initial())}</button>`).join('')}</div>
+      <div class="ava-set" role="group" aria-label="${esc(a.avaIcon)}">${['', ...AV.PICKS].map(k => `<button type="button" class="ava-pick" data-i="${k}" aria-label="${esc(k ? a.avaNames[k] : a.avaLetter)}" title="${esc(k ? a.avaNames[k] : a.avaLetter)}">${k ? AV.icon(k) : esc(initial())}</button>`).join('')}<button type="button" class="ava-pick" data-rnd aria-label="${esc(a.avaRandom)}" title="${esc(a.avaRandom)}">${AV.DICE}</button></div>
       <div class="ask-btns"><button type="button" class="btn" data-no>${esc(a.outNo)}</button><button type="button" class="btn ask-yes" data-yes>${esc(a.save)}</button></div></div>`;
     const $ = q => d.querySelector(q), big = $('.ava.huge'), cv = $('canvas'), zoom = $('.ava-zoom input'), file = $('[type="file"]'), err = $('.acc-err');
     const show = () => {
@@ -1461,6 +1461,9 @@
       else if (b.hasAttribute('data-rm')) { crop = null; st.p = ''; show(); }
       else if (b.dataset.c) { st.c = b.dataset.c; st.p = ''; crop = null; show(); }
       else if (b.dataset.i != null) { st.i = b.dataset.i; st.p = ''; crop = null; show(); }
+      else if (b.hasAttribute('data-rnd')) { const other = (list, now) => { const rest = list.filter(k => k !== now); return rest[Math.floor(Math.random() * rest.length)]; }; st.i = other(AV.PICKS, st.i); st.c = other(Object.keys(AV.COLORS), st.c); st.p = ''; crop = null; show();
+        /* кубик подпрыгивает и прокручивается */
+        b.firstElementChild.animate([{ transform: 'none' }, { transform: 'translateY(-6px) rotate(180deg) scale(1.15)', offset: .5 }, { transform: 'rotate(360deg)' }], { duration: 450, easing: 'ease-in-out' }); }
       else if (b.hasAttribute('data-no')) d.close();
       else if (b.hasAttribute('data-yes')) {
         if (crop) { st.p = cut(0.85); if (st.p.length > 120000) st.p = cut(0.65); }
