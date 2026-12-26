@@ -46,7 +46,9 @@
     q: '', group: null, speed: 1, who: store.get('exerfly-character') === 'f' ? 'f' : 'm', glow: false, /* подсветка мышц в 3D временно выключена */ muscles: new Set(), equipment: new Set(), levels: new Set(), only3d: false, panel: false, tbCollapsed: null, favOnly: false
   };
   /* что показывать в карточках: видео (петли движения) или только фото — настройка этого устройства, переключается в профиле */
-  let cardsPhoto = store.get('exerfly-cards') !== 'video';
+  /* ВРЕМЕННО, для сравнения подвисаний: ?cards=anim — запасные анимации вместо видео, ?cards=video — видео; настройку в профиле не меняет */
+  const cardsTest = new URLSearchParams(location.search).get('cards');
+  let cardsPhoto = cardsTest !== 'anim' && cardsTest !== 'video' && store.get('exerfly-cards') !== 'video';
   /* избранное: без входа — в браузере (как тема и язык), после входа — в аккаунте (js/account.js, Firebase) */
   const localFav = () => { try { return JSON.parse(store.get('exerfly-fav') || '[]').filter(id => byId[id]); } catch (e) { return []; } };
   const FAV = new Set(localFav());
@@ -722,7 +724,7 @@
     const x = exText(ex);
     return `<li><a class="card" href="#${ex.id}">
       <div class="card-fig${hasThumb(ex) ? ' has-photo' : ''}">${ex.model ? '<span class="tag3d"><i aria-hidden="true"></i>3D</span>' : ''}${hasThumb(ex)
-        ? `<img class="card-photo" src="img/ex/${ex.id}-${S.who}.webp${D.THUMB_V ? `?v=${D.THUMB_V}` : ''}"${!cardsPhoto && D.THUMB_ANIMS && D.THUMB_ANIMS.includes(ex.id) ? ` data-anim="img/ex/${ex.id}-${S.who}.anim.webp"` : ''} alt="" loading="lazy" decoding="async" width="480" height="360">${!cardsPhoto && D.THUMB_VIDEOS && D.THUMB_VIDEOS.includes(ex.id) ? `<video class="card-vid" data-v="${ex.id}" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" disablepictureinpicture></video>` : ''}`
+        ? `<img class="card-photo" src="img/ex/${ex.id}-${S.who}.webp${D.THUMB_V ? `?v=${D.THUMB_V}` : ''}"${!cardsPhoto && D.THUMB_ANIMS && D.THUMB_ANIMS.includes(ex.id) ? ` data-anim="img/ex/${ex.id}-${S.who}.anim.webp"` : ''} alt="" loading="lazy" decoding="async" width="480" height="360">${!cardsPhoto && cardsTest !== 'anim' && D.THUMB_VIDEOS && D.THUMB_VIDEOS.includes(ex.id) ? `<video class="card-vid" data-v="${ex.id}" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" disablepictureinpicture></video>` : ''}`
         : bodyMap(ex.muscles.primary, ex.muscles.secondary, { labels: false })}</div>
       <div class="card-body">
         <h3>${esc(x.name)}</h3>
