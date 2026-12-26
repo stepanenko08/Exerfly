@@ -593,7 +593,7 @@
   /* компьютер и ноутбук (мышь, экран от 768 px) — анимации .anim.webp: у видео после долгого простоя подвисала прокрутка; телефон и планшет — MP4 */
   const deskAnim = () => matchMedia('(hover: hover) and (pointer: fine) and (min-width: 768px)').matches;
   let cardAnimIO = null;
-  const playAnim = (img, on) => { const a = img.dataset.anim, st = a.replace('.anim.webp', '.webp') + (D.THUMB_V ? '?v=' + D.THUMB_V : ''); const want = on ? a : st; if (img.getAttribute('src') !== want) img.src = want; };
+  const playAnim = (img, on) => { const a = img.dataset.anim, st = a.replace('.anim.webp', '.poster.webp') + (D.THUMB_V ? '?v=' + D.THUMB_V : ''); const want = on ? a : st; if (img.getAttribute('src') !== want) img.src = want; };
   const vidOf = img => { const v = img.nextElementSibling; return v && v.classList.contains('card-vid') ? v : null; };
   const vidSrc = v => `img/ex/${v.dataset.v}-${S.who}-${currentTheme()}.mp4`;
   /* прогрев: видео карточек, до которых меньше экрана, скачиваются заранее и ждут в памяти (на любом числе карточек в ряду) */
@@ -671,7 +671,7 @@
     if (cardAnimIO) cardAnimIO.disconnect();
     const bar = document.querySelector('.toolbar');
     const top = finePointer.matches && bar ? Math.round((parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight) : 0;
-    cardAnimIO = new IntersectionObserver(es => es.forEach(e => setAnim(e.target, e.intersectionRatio >= 0.6)), { rootMargin: `${-top}px 0px 0px 0px`, threshold: [0, 0.6] });
+    cardAnimIO = new IntersectionObserver(es => es.forEach(e => { const on = e.intersectionRatio >= 0.6; if (!on && !vidOf(e.target) && e.isIntersecting) return; /* анимация (без видео): запускается с 60%, останавливается только когда карточка ушла целиком — иначе у края экрана она прыгала */ setAnim(e.target, on); }), { rootMargin: `${-top}px 0px 0px 0px`, threshold: [0, 0.6] });
     imgs.forEach(img => cardAnimIO.observe(img));
   }
   let resizeTimer = 0;
@@ -724,7 +724,7 @@
     const x = exText(ex);
     return `<li><a class="card" href="#${ex.id}">
       <div class="card-fig${hasThumb(ex) ? ' has-photo' : ''}">${ex.model ? '<span class="tag3d"><i aria-hidden="true"></i>3D</span>' : ''}${hasThumb(ex)
-        ? `<img class="card-photo" src="img/ex/${ex.id}-${S.who}.webp${D.THUMB_V ? `?v=${D.THUMB_V}` : ''}"${!cardsPhoto && D.THUMB_ANIMS && D.THUMB_ANIMS.includes(ex.id) ? ` data-anim="img/ex/${ex.id}-${S.who}.anim.webp"` : ''} alt="" loading="lazy" decoding="async" width="480" height="360">${!cardsPhoto && !deskAnim() && D.THUMB_VIDEOS && D.THUMB_VIDEOS.includes(ex.id) ? `<video class="card-vid" data-v="${ex.id}" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" disablepictureinpicture></video>` : ''}`
+        ? `<img class="card-photo" src="img/ex/${ex.id}-${S.who}${!cardsPhoto && D.THUMB_ANIMS && D.THUMB_ANIMS.includes(ex.id) ? '.poster' : ''}.webp${D.THUMB_V ? `?v=${D.THUMB_V}` : ''}"${!cardsPhoto && D.THUMB_ANIMS && D.THUMB_ANIMS.includes(ex.id) ? ` data-anim="img/ex/${ex.id}-${S.who}.anim.webp"` : ''} alt="" loading="lazy" decoding="async" width="480" height="360">${!cardsPhoto && !deskAnim() && D.THUMB_VIDEOS && D.THUMB_VIDEOS.includes(ex.id) ? `<video class="card-vid" data-v="${ex.id}" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" disablepictureinpicture></video>` : ''}`
         : bodyMap(ex.muscles.primary, ex.muscles.secondary, { labels: false })}</div>
       <div class="card-body">
         <h3>${esc(x.name)}</h3>
