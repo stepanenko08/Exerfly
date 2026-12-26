@@ -46,7 +46,7 @@
     q: '', group: null, speed: 1, who: store.get('exerfly-character') === 'f' ? 'f' : 'm', glow: false, /* подсветка мышц в 3D временно выключена */ muscles: new Set(), equipment: new Set(), levels: new Set(), only3d: false, panel: false, tbCollapsed: null, favOnly: false
   };
   /* что показывать в карточках: видео (петли движения) или только фото — настройка этого устройства, переключается в профиле */
-  let cardsPhoto = store.get('exerfly-cards') !== 'video';
+  let cardsPhoto = store.get('exerfly-cards') === 'photo'; /* по умолчанию — видео */
   /* избранное: без входа — в браузере (как тема и язык), после входа — в аккаунте (js/account.js, Firebase) */
   const localFav = () => { try { return JSON.parse(store.get('exerfly-fav') || '[]').filter(id => byId[id]); } catch (e) { return []; } };
   const FAV = new Set(localFav());
