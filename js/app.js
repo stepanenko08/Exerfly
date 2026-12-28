@@ -327,7 +327,7 @@
     loadLang(lang).then(() => {
       if (wantedLang !== lang) return; // пока грузилось, выбрали другой язык
       S.lang = lang; store.set('exerfly-lang', lang);
-      renderHeader(); if (isAccPage()) keepForm(renderAccount); else route(true);
+      renderHeader(); if (isAccPage()) keepTyped(renderAccount); else route(true);
       document.getElementById('lang-btn').focus(); turnGlobe(document.getElementById('lang-btn'), -120, 700);
     }, () => toast(T().langFail));
   });
@@ -1249,6 +1249,16 @@
     const g = document.getElementById('acc-form');
     if (g) for (const el of g.elements) if (el.name && v[el.name] != null) el.value = v[el.name];
     if (g && focus && g.elements[focus]) g.elements[focus].focus();
+  }
+  /* смена языка: всё набранное, но не сохранённое (вход, имя, параметры) остаётся в полях */
+  function keepTyped(fn) {
+    const typed = [];
+    app.querySelectorAll('form[id]').forEach(f => { for (const el of f.elements) if (el.name && el.value !== el.defaultValue) typed.push([f.id, el.name, el.value]); });
+    fn();
+    typed.forEach(([id, name, value]) => {
+      const f = document.getElementById(id), el = f && f.elements[name];
+      if (el) { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); } // input включает кнопку «Сохранить»
+    });
   }
   const rerenderAcc = () => { if (isAccPage()) keepForm(renderAccount); };
   async function accRun(job) {

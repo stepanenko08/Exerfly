@@ -154,7 +154,7 @@
 .wo { padding-bottom: 96px; }
 .wo-top { display: flex; align-items: center; gap: 12px; padding: 14px 0; }
 .wo-top > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
-.wo-top h1 { margin: 0; font: 700 18px/1.25 var(--f-display); letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wo-top h1 { margin: 0; font: 700 18px/1.25 var(--f-display); letter-spacing: -.01em; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .wo-clock { font: 700 14px var(--f-mono); color: var(--muted); }
 .wo-min { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); text-decoration: none; font-weight: 700; font-size: 18px; }
 .wo-strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 3px 3px 12px; margin: 0 -3px; }

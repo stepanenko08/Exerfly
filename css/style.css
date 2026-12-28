@@ -846,3 +846,10 @@ input[type="date"] { min-width: 0; -webkit-appearance: none; appearance: none; }
 
 /* ВРЕМЕННО (21.12.2026): кнопка «Подсветить мышцы» скрыта на всех упражнениях. Вернуть — удалить это правило. */
 .glow-btn { display: none !important; }
+
+/* узкий телефон: длинные подписи (испанский) помещаются без переноса */
+@media (max-width: 420px) {
+  .stats { flex-wrap: nowrap; align-items: start; column-gap: 16px; }
+  .stats li { min-width: 0; align-content: start; }
+  .ask .btn { padding-inline: 10px; white-space: nowrap; }
+}

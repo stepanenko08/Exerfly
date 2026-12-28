@@ -7,7 +7,7 @@ EXERFLY.LANG.en = {
     heroLead: 'Technique, target muscles and recommended sets for popular gym and home exercises.',
     statGroups: 'muscle groups', stat3d: 'with 3D animation',
     count: { one: 'exercise', other: 'exercises' },
-    search: 'Search an exercise or muscle…', filters: 'Filters', showFilters: 'Show filters',
+    search: 'Exercise or muscle…', filters: 'Filters', showFilters: 'Show filters',
     fGroup: 'Muscle group', fMuscles: 'Muscles', fMusclesHint: 'Tap a muscle on the figure', fEquipment: 'Equipment', fLevel: 'Level',
     only3d: 'Only with 3D animation', all: 'All', reset: 'Clear filters',
     found: 'Found', nothing: 'Nothing found', nothingHint: 'Try another search or clear some filters.',
