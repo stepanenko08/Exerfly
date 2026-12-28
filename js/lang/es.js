@@ -1,6 +1,7 @@
 EXERFLY.LANG.es = {
   name: 'Español', short: 'ES', locale: 'es',
   ui: {
+    langFail: 'No se pudo cargar el idioma. Comprueba tu conexión e inténtalo de nuevo.',
     navExercises: 'Ejercicios', navPrograms: 'Programas', navQuiz: 'Entreno rápido', navProfile: 'Perfil', tabQuiz: 'Rápido', soon: 'pronto',
     heroEyebrow: 'Catálogo de ejercicios', heroTitle: 'Entrena bien. Mira qué trabajas.',
     heroLead: 'Técnica, músculos trabajados y series recomendadas para ejercicios populares de gimnasio y en casa.',

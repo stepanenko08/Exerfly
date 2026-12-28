@@ -313,7 +313,7 @@ window.EXERFLY_PROGRAMS = function (C) {
     const list = d.querySelector('.p-pick-list');
     const draw = () => {
       const words = norm(q.trim()).split(/\s+/).filter(Boolean);
-      const found = D.EXERCISES.filter(ex => (!g || ex.group === g) && words.every(w => norm([exText(ex).name, D.LANG.en.ex[ex.id].name, L().groups[ex.group], ...ex.muscles.primary.map(m => L().muscles[m])].join(' ')).includes(w)));
+      const found = D.EXERCISES.filter(ex => (!g || ex.group === g) && words.every(w => norm([exText(ex).name, D.NAMES.en.ex[ex.id], L().groups[ex.group], ...ex.muscles.primary.map(m => L().muscles[m])].join(' ')).includes(w)));
       list.innerHTML = found.map(ex => { const on = draft.items.some(i => i.ex === ex.id); return `<li><button type="button" data-ex="${ex.id}" aria-pressed="${on}">${thumb(ex.id)}<span><b>${esc(exText(ex).name)}</b><small>${esc(L().groups[ex.group])}</small></span><i aria-hidden="true">${on ? '✓' : '+'}</i></button></li>`; }).join('') || `<li class="p-pick-no">${esc(T().nothing)}</li>`;
     };
     draw();

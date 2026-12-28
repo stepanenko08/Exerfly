@@ -62,7 +62,7 @@
   }
   const L = () => D.LANG[S.lang];
   const T = () => L().ui;
-  const exText = ex => L().ex[ex.id] || D.LANG.en.ex[ex.id];
+  const exText = ex => L().ex[ex.id];
   const mName = k => L().muscles[k];
 
   /* ---------- форматирование ---------- */
@@ -288,7 +288,7 @@
     langBox.innerHTML = `
       <button type="button" class="lang-btn" id="lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(t.language)}: ${esc(L().name)}">${globe}<span class="lb-code">${L().short}</span>${chev}</button>
       <ul class="lang-menu" id="lang-menu" role="listbox" aria-label="${esc(t.language)}" hidden>
-        ${LANGS.map(k => `<li><button type="button" role="option" data-lang="${k}" aria-selected="${k === S.lang}"><span class="code">${D.LANG[k].short}</span>${esc(D.LANG[k].name)}${check}</button></li>`).join('')}
+        ${LANGS.map(k => `<li><button type="button" role="option" data-lang="${k}" aria-selected="${k === S.lang}"><span class="code">${D.NAMES[k].short}</span>${esc(D.NAMES[k].name)}${check}</button></li>`).join('')}
       </ul>`;
     document.getElementById('footer-note').textContent = 'Exerfly · ' + t.footer;
     requestAnimationFrame(syncHeaderHeight);
@@ -298,6 +298,19 @@
   function syncHeaderHeight() { document.documentElement.style.setProperty('--header-h', headerEl.offsetHeight + 'px'); }
   if (window.ResizeObserver) new ResizeObserver(syncHeaderHeight).observe(headerEl); else window.addEventListener('resize', syncHeaderHeight);
   document.getElementById('skip').addEventListener('click', () => { app.focus(); app.scrollIntoView(); });
+  /* полный текст языка грузится, только когда он нужен; первый — из index.html */
+  let wantedLang = S.lang;
+  const langLoads = {};
+  function loadLang(k) {
+    if (D.LANG[k]) return Promise.resolve();
+    return langLoads[k] || (langLoads[k] = new Promise((ok, fail) => {
+      const s = document.createElement('script');
+      s.src = `js/lang/${k}.js?v=${D.LANG_V}`;
+      s.onload = () => ok();
+      s.onerror = () => { delete langLoads[k]; s.remove(); fail(); };
+      document.head.appendChild(s);
+    }));
+  }
   function setMenu(open, focusFirst) {
     const btn = document.getElementById('lang-btn'), menu = document.getElementById('lang-menu');
     const wasOpen = !menu.hidden;
@@ -309,9 +322,14 @@
   langBox.addEventListener('click', e => {
     if (e.target.closest('#lang-btn')) { setMenu(document.getElementById('lang-menu').hidden, e.detail === 0); return; }
     const b = e.target.closest('[data-lang]'); if (!b) return;
-    S.lang = b.dataset.lang; store.set('exerfly-lang', S.lang);
-    renderHeader(); if (isAccPage()) keepForm(renderAccount); else route(true);
-    document.getElementById('lang-btn').focus(); turnGlobe(document.getElementById('lang-btn'), -120, 700);
+    const lang = b.dataset.lang;
+    wantedLang = lang; setMenu(false); document.getElementById('lang-btn').focus();
+    loadLang(lang).then(() => {
+      if (wantedLang !== lang) return; // пока грузилось, выбрали другой язык
+      S.lang = lang; store.set('exerfly-lang', lang);
+      renderHeader(); if (isAccPage()) keepForm(renderAccount); else route(true);
+      document.getElementById('lang-btn').focus(); turnGlobe(document.getElementById('lang-btn'), -120, 700);
+    }, () => toast(T().langFail));
   });
   langBox.addEventListener('keydown', e => {
     const items = [...langBox.querySelectorAll('[data-lang]')], i = items.indexOf(document.activeElement);
@@ -330,8 +348,8 @@
   /* ---------- фильтрация ---------- */
   const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ё/g, 'е').replace(/[’']/g, '');
   function haystack(ex) {
-    const parts = LANGS.map(k => D.LANG[k].ex[ex.id] ? D.LANG[k].ex[ex.id].name : '');
-    [...ex.muscles.primary, ...ex.muscles.secondary].forEach(k => LANGS.forEach(l => parts.push(D.LANG[l].muscles[k])));
+    const parts = LANGS.map(k => D.NAMES[k].ex[ex.id] || '');
+    [...ex.muscles.primary, ...ex.muscles.secondary].forEach(k => LANGS.forEach(l => parts.push(D.NAMES[l].muscles[k])));
     parts.push(L().groups[ex.group]);
     ex.equipment.forEach(k => parts.push(L().equipment[k]));
     return norm(parts.join(' | '));
@@ -881,7 +899,7 @@
 
   /* ---------- страница упражнения ---------- */
   function renderDetail(ex) {
-    const t = T(), x = exText(ex), en = D.LANG.en.ex[ex.id];
+    const t = T(), x = exText(ex), en = D.NAMES.en.ex[ex.id];
     document.title = x.name + ' · Exerfly';
     const md = ex.model, reps = fmtReps(ex);
     const stage = md ? `<div class="stage">
@@ -930,7 +948,7 @@
       <header class="ex-head">
         <p class="eyebrow">${esc(L().groups[ex.group])}</p>
         <h1 id="ex-title" tabindex="-1">${esc(x.name)}</h1>
-        ${S.lang !== 'en' && en ? `<p class="sub" lang="en">${esc(en.name)}</p>` : ''}
+        ${S.lang !== 'en' && en ? `<p class="sub" lang="en">${esc(en)}</p>` : ''}
         <p class="lead">${esc(x.short)}</p>
         <div class="ex-actions">${favBtn(ex, 'fav-big')}
         </div>

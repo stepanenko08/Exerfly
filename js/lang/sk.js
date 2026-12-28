@@ -1,6 +1,7 @@
 EXERFLY.LANG.sk = {
   name: 'Slovenčina', short: 'SK', locale: 'sk',
   ui: {
+    langFail: 'Jazyk sa nepodarilo načítať. Skontroluj internet a skús znova.',
     navExercises: 'Cviky', navPrograms: 'Programy', navQuiz: 'Rýchly tréning', navProfile: 'Profil', tabQuiz: 'Rýchly', soon: 'čoskoro',
     heroEyebrow: 'Katalóg cvikov', heroTitle: 'Cvič správne. Vidíš, čo pracuje.',
     heroLead: 'Technika, zapojené svaly a odporúčané série pre populárne cviky v posilňovni aj doma.',

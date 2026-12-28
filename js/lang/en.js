@@ -1,6 +1,7 @@
 EXERFLY.LANG.en = {
   name: 'English', short: 'EN', locale: 'en',
   ui: {
+    langFail: 'Couldn’t load the language. Check your internet and try again.',
     navExercises: 'Exercises', navPrograms: 'Programs', navQuiz: 'Quick workout', navProfile: 'Profile', tabQuiz: 'Quick', soon: 'soon',
     heroEyebrow: 'Exercise library', heroTitle: 'Train right. See what works.',
     heroLead: 'Technique, target muscles and recommended sets for popular gym and home exercises.',
