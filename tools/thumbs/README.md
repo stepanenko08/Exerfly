@@ -22,3 +22,6 @@
 5. `python3 loop.py squat squat "35deg 78deg 4.4m" "0m 0.8m 0m" 30deg 0.448 15` — кадры петли в out_loop/ (старт с той же доли, что и статичный кадр, 15 кадров/с).
 6. `python3 anim.py squat 15` — webp/<id>-<m|f>.anim.webp (~270 КБ) и статичный <id>-<m|f>.webp с той же обрезкой (чтобы при запуске не прыгало). id добавить в EXERFLY.THUMB_ANIMS в js/data.js.
 6. MP4 для карточки: из корня проекта `python3 tools/thumbs/video.py 24 <id>`, id добавить в EXERFLY.THUMB_VIDEOS.
+
+## Камера, которая едет за человеком (28.12.2026)
+Для упражнений, где есть и высокий прыжок, и поза на полу (бёрпи): после съёмки петли вместо anim.py — `python3 follow.py burpee 24 1.5`. Кадр плавно приближается, пока человек на полу; сразу пишет .anim.webp и .poster.webp, дальше video.py как обычно. Чётче, если снимать петлю в 1280x1120 (размер в r.html и loopfast.py).

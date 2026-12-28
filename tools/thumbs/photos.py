@@ -8,7 +8,7 @@ from playwright.async_api import async_playwright
 # доля петли, самый понятный момент движения; при необходимости свой угол камеры
 MOMENT={'squat':.47,'back-squat':.55,'deadlift':.42,'romanian-deadlift':.50,'lunge':.23,'bulgarian-split-squat':.45,'hip-thrust':.43,'leg-press':.50,'calf-raise':.57,'overhead-squat':.48,'pistol-squat':.51,'kettlebell-deadlift':.05,
  'pullup':.35,'lat-pulldown':.42,'barbell-row':.40,'dumbbell-row':.41,'back-extension':.42,'pushup':.20,'bench-press':.45,'incline-dumbbell-press':.25,'dumbbell-fly':.42,'dips':.52,'overhead-press':.33,'lateral-raise':.41,'face-pull':.43,
- 'barbell-curl':.30,'hammer-curl':(.17,'62deg'),'skull-crusher':.42,'triceps-pushdown':.30,'dumbbell-curl':(.17,'55deg'),'plank':.5,'crunch':.40,'hanging-leg-raise':.41,'bicycle-crunch':0.,'clean-and-jerk':.52,'treadmill-run':.34}
+ 'barbell-curl':.30,'hammer-curl':(.17,'62deg'),'skull-crusher':.42,'triceps-pushdown':.30,'dumbbell-curl':(.17,'55deg'),'plank':.5,'crunch':.40,'hanging-leg-raise':.41,'bicycle-crunch':0.,'clean-and-jerk':.52,'treadmill-run':.34,'burpee':.80}
 W,H,PAD=480,360,.06
 CUT={'lat-pulldown':.27,'triceps-pushdown':.17,'face-pull':.17}      # высокая стойка уходит за верхний край кадра — человек крупнее
 def fit(im,name,cut=0):

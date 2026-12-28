@@ -106,6 +106,7 @@ def solve(P):
         tw = 0
         if 'Dh'+k in P:                                               # кисть задана целиком (мировой поворот): предплечье берёт на себя половину её скручивания
             Dh = P['Dh'+k]; q = mat2q(Dh@Dl.T); tw = 2*np.degrees(np.arctan2(np.dot(q[:3], l), q[3])); tw = (tw+180) % 360-180
+            if P.get('twc') and TW_PREV.get(k) is not None: tw += 360*np.round((TW_PREV[k]-tw)/360)      # без скачка через ±180°
             D[a_] = Du; D[b_] = Rax(l, tw*0.5)@Dl; D[c_] = Dh; TW_PREV[k] = tw; continue
         if 'axis'+k in P:
             # ось хвата (поперёк кулака) — вдоль грифа/рукояти; ладонь лишь выбирает из двух вариантов

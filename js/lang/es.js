@@ -186,6 +186,9 @@ EXERFLY.LANG.es = {
     'clean-and-jerk': { name: 'Dos tiempos (cargada y envión)', short: 'Levantamiento olímpico: la barra del suelo a los hombros y después sobre la cabeza.',
       steps: ['Acércate a la barra y agárrala algo más ancho que los hombros, espalda recta.', 'Extiende con explosividad piernas y cadera y métete debajo en sentadilla con la barra en los hombros.', 'Ponte de pie, flexiona un poco y lanza la barra arriba en tijera o de pie.', 'Junta los pies, estabiliza la barra y bájala con control.'],
       mistakes: ['Tirar con los brazos en vez de con las piernas', 'La barra se aleja del cuerpo', 'Espalda redondeada al despegar'] },
+    'burpee': { name: 'Burpee', short: 'Ejercicio de cuerpo completo sin material: sentadilla, flexión y salto en un solo movimiento.',
+      steps: ['Ponte de pie con los pies a la anchura de los hombros. Baja en sentadilla y apoya las palmas en el suelo delante de los pies.', 'Pasa el peso a las manos y salta con los pies hacia atrás hasta la plancha, con el cuerpo recto.', 'Haz una flexión: baja el pecho casi hasta el suelo y empuja hacia arriba.', 'Salta con los pies hacia las manos y vuelve a la sentadilla.', 'Salta hacia arriba con los brazos sobre la cabeza y aterriza suave, con las rodillas flexionadas.'],
+      mistakes: ['La cadera se hunde en la plancha', 'Aterrizar fuerte con las piernas rectas', 'Ir demasiado rápido y perder la técnica'] },
     'treadmill-run': { name: 'Carrera en cinta', short: 'Carrera continua en cinta para ganar resistencia y quemar calorías.',
       steps: ['Empieza con 5 minutos caminando para calentar.', 'Sube poco a poco la velocidad hasta un ritmo suave en el que puedas hablar.', 'Pisa bajo tu centro de gravedad, con pasos cortos y rápidos y los codos flexionados.', 'Termina con 3–5 minutos caminando.'],
       mistakes: ['Agarrarse a las barandillas', 'Zancada demasiado larga y aterrizar de talón', 'Mirarse los pies'] }

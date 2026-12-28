@@ -82,7 +82,7 @@ SIG={ # сигнал растёт = фаза усилия (выдох)
  'clean_and_jerk':lambda f:(f['LeftHand'][1]+f['RightHand'][1])/2,
 }
 STEADY=['treadmill_run','plank','plank_forearm','bicycle_crunch']
-MANUAL={'clean_and_jerk':'e0 i.18 e.236 i.35 e.44 i.55 e.72 i.86'}      # толчок: выдох — подрыв, подъём из седа, выталкивание; вдох — в седе и перед подседом
+MANUAL={'clean_and_jerk':'e0 i.18 e.236 i.35 e.44 i.55 e.72 i.86','burpee':'i0 e.213 i.315 e.433 i.559 e.676 i.841'}      # толчок: выдох — подрыв, подъём из седа, выталкивание; вдох — в седе и перед подседом; бёрпи: выдох — прыжок назад, жим вверх, выпрыгивание
 res={}
 for name,d in out.items():
     if name in STEADY: res[name]='s'; continue

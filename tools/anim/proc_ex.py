@@ -1369,3 +1369,4 @@ animate('back_extension', [(0, dict(s=0)), (0.35, dict(s=0)), (1.5, dict(s=1)), 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'core_ex.py')).read())                # пресс и кор
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'run_ex.py')).read())                 # бег и беговая дорожка
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'oly_ex.py')).read())                 # толчок штанги
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'burp_ex.py')).read())                # бёрпи
