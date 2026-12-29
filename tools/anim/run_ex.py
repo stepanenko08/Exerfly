@@ -1,6 +1,8 @@
 # Бег на дорожке: сама дорожка с пультом и цикл бега, посчитанный из фаз (не запись движения). Запускается в конце proc_ex.py.
 RUN_KMH = 10.0; RUN_V = RUN_KMH/3.6                                     # скорость полотна = скорость опорной стопы; то же число на экране (console_ui.py)
 RUN_N = 44; RUN_FPS = 60; RUN_T = RUN_N/RUN_FPS                          # два шага за 0,73 с — 164 шага в минуту
+RUN_CARD = bool(os.environ.get('RUN_CARD')); RUN_CYC = 2 if RUN_CARD else 8        # циклов в петле: 8 — 5,9 с, шаги чуть разные; для карточки каталога — 2
+RUN_TT = RUN_T*RUN_CYC
 DK = 0.20; TBX = 0.26                                                    # верх полотна, половина его ширины
 BP_ = RUN_V*RUN_T/6; ROL_R = BP_/(2*np.pi); ZT = -0.985                   # шаг рисунка полотна = один оборот заднего ролика — рисунок переходит на ролик без скачка
 HOOD_Z = 0.62                                                            # здесь полотно уходит под кожух
@@ -145,55 +147,89 @@ def tread_props(clip, N):
     per = RUN_T/6; out = [(TREAD, 'show', None), (ROLLER, 'show', None), (ROLLER, 'translation', [(0, DK-ROL_R, ZT)]*N), (ROLLER, 'rotation', fix_sign([[-np.sin(a/2), 0, 0, np.cos(a/2)] for a in 2*np.pi*np.arange(N)/RUN_FPS/per]))]
     for nd, off in BPRINT:
         t0 = off/RUN_V; ph = lambda t: -(((t-t0)*RUN_V+1e-9) % BP_)                     # сдвиг рисунка назад; скачок на шаг рисунка незаметен
-        J = [t0+k*per for k in range(7) if 1e-6 < t0+k*per < RUN_T-1e-6]; T = [0.0]; V = [ph(0.0)]
+        J = [t0+k*per for k in range(6*RUN_CYC+1) if 1e-6 < t0+k*per < RUN_TT-1e-6]; T = [0.0]; V = [ph(0.0)]
         for j in J: T += [j-1e-4, j]; V += [-BP_, 0.0]
-        T.append(RUN_T); V.append(-BP_ if off == 0 else ph(RUN_T)); out += [(nd, 'show', None), (nd, 'custom', (np.array(T), np.array([[0, 0, v] for v in V])))]
+        T.append(RUN_TT); V.append(-BP_ if off == 0 else ph(RUN_TT)); out += [(nd, 'show', None), (nd, 'custom', (np.array(T), np.array([[0, 0, v] for v in V])))]
     return out
 
 # ---------------- цикл бега ----------------
 RUN_ST = 0.345                                                            # доля цикла, когда стопа на полотне (между шагами — фаза полёта)
-RUN_LAND = 0.300                                                          # подушечка стопы при касании впереди тазобедренного сустава, м
-RUN_X = 0.052; RUN_Z = -0.12; RUN_LEAN = 7.0
+RUN_LAND = 0.315                                                          # подушечка стопы при касании впереди тазобедренного сустава, м
+RUN_X = 0.052; RUN_Z = -0.12; RUN_LEAN = 7.5
+RUN_FLEX = 38.0                                                           # носок гнётся не больше ~35°, дальше стопа перекатывается на кончик
 def _per(pts):                                                            # периодический сплайн по фазе
     p = np.array(sorted(pts), float); c = _CS(np.r_[p[:, 0], p[0, 0]+1], np.r_[p[:, 1], p[0, 1]], bc_type='periodic'); return lambda x: float(c((x-p[0, 0]) % 1+p[0, 0]))
 def run_bounce(ph):
     """Высота таза: в опоре — пружина вниз, в полёте — свободное падение (g), переходы без скачка скорости."""
     ts, tf = RUN_ST*RUN_T, (0.5-RUN_ST)*RUN_T; t = (ph % 0.5)*RUN_T; v = 9.81*tf/2; return -v*ts/np.pi*np.sin(np.pi*t/ts) if t < ts else v*(t-ts)-9.81*(t-ts)**2/2
-def run_body(ph, y0):
-    c = np.cos(2*np.pi*(ph+0.02)); s = np.cos(2*np.pi*(ph-RUN_ST/2))        # c: левая нога впереди; s: опора на левой
-    return dict(hips=(0.010*s, y0+run_bounce(ph), RUN_Z), pelvis=(RUN_LEAN*0.8, -6*c, 2.6*s), spine=(RUN_LEAN*0.35, 17*c+SH_YAW, -3.6*s), headabs=(5, -1.2*c, 0.4*s), toe=4,
-                footL=(RUN_X, 0.0), footR=(-RUN_X, 0.0))
-RUN_PITCH = [(0.0, -1.0), (0.05, 0.0), (0.16, 1.0), (0.22, 8.0), (0.29, 32.0), (0.345, 57.0), (0.44, 80.0), (0.55, 92.0), (0.66, 56.0), (0.76, 20.0), (0.87, -3.0), (0.95, -5.0)]
+# то, что делает шаги разными: медленный снос по полотну, свои отклонения у каждого шага, дыхание, взгляд на экран (всё замыкается за петлю)
+_sl = lambda t, k=1, p=0.0: np.sin(2*np.pi*k*t/RUN_TT+p)
+_K = 0.35 if RUN_CARD else 1.0
+def run_drift(t): return np.array([_K*(0.010*_sl(t, 1, 2.0)+0.004*_sl(t, 3, 0.4)), 0.0, _K*(0.020*_sl(t, 1, 0.3)+0.007*_sl(t, 2, 1.1))])
+_rng = np.random.default_rng(7); RUN_J = {k: _rng.uniform(-1, 1, (RUN_CYC, 4))*_K for k in 'LR'}      # постановка: вбок, вперёд; подъём бедра; захлёст голени
+def run_breath(t): return np.sin(2*np.pi*(RUN_CYC//2)*t/RUN_TT+0.6)         # вдох-выдох на 4 шага
+def run_look(t):                                                          # взгляд на экран и обратно
+    if RUN_CARD: return 0.0
+    q = lambda x: x*x*x*(x*(6*x-15)+10); return q(np.clip((t-2.2)/0.6, 0, 1))*(1-q(np.clip((t-3.7)/0.7, 0, 1)))
+def run_body(ph, y0, t=None):
+    c = np.cos(2*np.pi*(ph+0.02)); s = np.cos(2*np.pi*(ph-RUN_ST/2)); c2 = np.cos(4*np.pi*(ph-0.20))        # c: левая нога впереди; s: опора на левой; c2: середина каждой опоры
+    d, b, g, m = (np.zeros(3), 0.0, 0.0, 1.0) if t is None else (run_drift(t), run_breath(t), run_look(t), 1+0.07*_K*_sl(t, 1, 1.0))
+    cs = np.cos(2*np.pi*(ph-0.01)); yw = 0.0 if t is None else 1.8*_K*_sl(t, 1, 2.6)*(1-g)
+    return dict(hips=(0.015*s+d[0], y0+run_bounce(ph), RUN_Z+d[2]), pelvis=(RUN_LEAN*0.75+0.8*c2, -7*c, 3.4*s),
+                spine=(RUN_LEAN*0.40+1.6*c2+1.1*b, 19*cs*m+SH_YAW, -4.8*s), headabs=(5+10*g+1.5*np.cos(4*np.pi*(ph-0.26))+0.6*b, -1.5*cs+yw, 0.9*s), toe=4,
+                clav=(1.0+1.0*b-1.5*c2-2.0*cs, 1.0+1.0*b-1.5*c2+2.0*cs), footL=(RUN_X, 0.0), footR=(-RUN_X, 0.0))
+RUN_PITCH = [(0.0, -7.0), (0.045, -0.5), (0.10, 0.5), (0.16, 2.0), (0.22, 10.0), (0.29, 33.0), (0.345, 56.0), (0.44, 80.0), (0.55, 88.0), (0.66, 50.0), (0.76, 10.0), (0.87, -7.0), (0.95, -9.0)]
 _rp = _per(RUN_PITCH); RUN_FIX = {}
-def _hj(ph, y0, sd): return body_W(run_body(ph, y0))(sd+'UpLeg')[:3, 3]
+# подъём подушечки над полотном: приземление на пятку (наклон < 0) и перекат на кончик носка (toep > 0) — по сетке кроссовка
+_W0r = rig.world({}, 0); _ft = skin(_W0r, region('LeftFoot', 'LeftToe'))-RP['LeftToeBase']; _tt = skin(_W0r, region('LeftToeBase', 'LeftToe'))-RP['LeftToeBase']; _ft = _ft[_ft[:, 1] < 0.02]; _tt = _tt[_tt[:, 1] < 0.02]
+_fy = _ft[:, 1].min(); _ga = np.arange(-15, 91, 1.0)
+_lf = np.array([max(0.0, _fy-(_ft@Rx(q).T)[:, 1].min()) if q < 0 else max(0.0, _fy-(_tt@Rx(q).T)[:, 1].min()) for q in _ga])
+def run_flex(ph):                                                         # сгиб носка относительно стопы
+    if ph <= RUN_ST: return RUN_FLEX*np.tanh(max(_rp(ph), 0.0)/RUN_FLEX)
+    return RUN_FLEX*np.tanh(_rp(RUN_ST)/RUN_FLEX)*(1-sm(ph, RUN_ST, RUN_ST+0.17))
+def run_up(ph): p = _rp(ph); return float(np.interp(p if p < 0 else p-run_flex(ph), _ga, _lf))
+def _hj(ph, y0, sd, t=None): return body_W(run_body(ph, y0, t))(sd+'UpLeg')[:3, 3]
 def run_setup():
     """Высота таза — чтобы колено при касании было мягко согнуто (~160°); дальше нога на весу по углам бедра и колена."""
-    Lm = LIMB[('Left', 'leg')]; la, lb = Lm['la'], Lm['lb']; Lt = np.sqrt(la*la+lb*lb-2*la*lb*np.cos(np.radians(158)))
-    h = _hj(0.0, 0.0, 'Left'); a = heel_ball(np.array([RUN_X, BALL_Y+DK, h[2]+RUN_LAND]), _rp(0.0), 'Left', 4); y0 = a[1]+np.sqrt(Lt**2-(h[0]-a[0])**2-(h[2]-a[2])**2)-h[1]; TH, KN = [], []
+    Lm = LIMB[('Left', 'leg')]; la, lb = Lm['la'], Lm['lb']; Lt = np.sqrt(la*la+lb*lb-2*la*lb*np.cos(np.radians(155)))
+    h = _hj(0.0, 0.0, 'Left'); a = heel_ball(np.array([RUN_X, BALL_Y+DK+run_up(0.0), h[2]+RUN_LAND]), _rp(0.0), 'Left', 4); y0 = a[1]+np.sqrt(Lt**2-(h[0]-a[0])**2-(h[2]-a[2])**2)-h[1]; TH, KN = [], []
     for ph in np.linspace(0, RUN_ST, 17):
-        h = _hj(ph, y0, 'Left'); a = heel_ball(np.array([RUN_X, BALL_Y+DK, run_ball(ph)]), _rp(ph), 'Left', 4); d = (a-h)[1:]; L = min(np.hypot(*d), (la+lb)*0.999); k = np.pi-np.arccos((la*la+lb*lb-L*L)/(2*la*lb)); t = np.arctan2(d[1], -d[0])+np.arcsin(lb*np.sin(k)/L)
+        h = _hj(ph, y0, 'Left'); a = heel_ball(np.array([RUN_X, BALL_Y+DK+run_up(ph), run_ball(ph)]), _rp(ph), 'Left', 4); d = (a-h)[1:]; L = min(np.hypot(*d), (la+lb)*0.999); k = np.pi-np.arccos((la*la+lb*lb-L*L)/(2*la*lb)); t = np.arctan2(d[1], -d[0])+np.arcsin(lb*np.sin(k)/L)
         TH.append((ph, np.degrees(t))); KN.append((ph, np.degrees(k)))
     print('  run: hips y %.3f, thigh %s knee flexion %s' % (y0, [round(v) for _, v in TH[::4]], [round(v) for _, v in KN[::4]]))
-    TH += [(0.44, -14.0), (0.54, 6.0), (0.66, 30.0), (0.77, 41.0), (0.88, 36.0)]; KN += [(0.44, 62.0), (0.55, 97.0), (0.65, 103.0), (0.76, 78.0), (0.88, 31.0), (0.95, 17.0)]
+    TH += [(0.44, -13.0), (0.54, 8.0), (0.66, 34.0), (0.77, 46.0), (0.88, 39.0)]; KN += [(0.44, 62.0), (0.55, 101.0), (0.65, 110.0), (0.76, 87.0), (0.88, 35.0), (0.95, 18.0)]
     return y0, _per(TH), _per(KN)
 RUN_Z0 = 0.0
 def run_ball(ph): return RUN_Z0+RUN_LAND-RUN_V*RUN_T*ph                     # опорная стопа едет вместе с полотном
 RUN_Z0 = _hj(0.0, 0.9, 'Left')[2]; RUN_Y0, _rt, _rk = run_setup()
+def run_land(k, sg, n):                                                    # где стопа шага n касается полотна (x, z)
+    j = RUN_J[k][n % RUN_CYC]; d = run_drift((n-(0.0 if k == 'L' else 0.5))*RUN_T); return sg*RUN_X+d[0]+0.007*j[0], RUN_Z0+RUN_LAND+d[2]+0.007*j[1]
+def run_stance(k, sg, n, ph): x, z = run_land(k, sg, n); return np.array([x, BALL_Y+DK+run_up(ph), z-RUN_V*RUN_T*ph])
+def run_swing(k, sd, sg, ph, h, x, n):                                     # голеностоп на весу из углов бедра и колена
+    Lm = LIMB[('Left', 'leg')]; la, lb = Lm['la'], Lm['lb']; j = RUN_J[k][n % RUN_CYC]; w = np.sin(np.pi*np.clip((ph-RUN_ST)/(1-RUN_ST), 0, 1))**2
+    t, q = np.radians(_rt(ph)+2.2*j[2]*w), np.radians(_rk(ph)+4.0*j[3]*w); a = h+la*np.array([0, -np.cos(t), np.sin(t)])+lb*np.array([0, -np.cos(t-q), np.sin(t-q)]); a[0] = x+sg*0.008*w; return a
 def run_fn(P):
-    ph0 = P["t"]/RUN_T; P.update(run_body(ph0, RUN_Y0)); Lm = LIMB[('Left', 'leg')]; la, lb = Lm['la'], Lm['lb']
+    t = P['t']; cy = t/RUN_T; ph0 = cy % 1; B0 = run_body(ph0, RUN_Y0, t); P.update(B0)
     for k, sd, sg, dp in (('L', 'Left', 1, 0.0), ('R', 'Right', -1, 0.5)):
-        ph = (ph0+dp) % 1; pit = _rp(ph); yaw = 4
-        if ph <= RUN_ST: b = np.array([sg*RUN_X, BALL_Y+DK, run_ball(ph)])
-        else:                                                              # мах: положение голеностопа из углов бедра и колена
-            h = _hj(ph0, RUN_Y0, sd); t, q = np.radians(_rt(ph)), np.radians(_rk(ph)); a = h+la*np.array([0, -np.cos(t), np.sin(t)])+lb*np.array([0, -np.cos(t-q), np.sin(t-q)]); a[0] = heel_ball(np.array([sg*RUN_X, 0, 0]), pit, sd, yaw)[0]+sg*0.006*np.sin(np.pi*(ph-RUN_ST)/(1-RUN_ST)); b = a+Ry(yaw*sg)@Rx(pit)@(RP[sd+'ToeBase']-RP[sd+'Foot'])
-        P['foot'+k] = (b[0], b[2], pit, b[1]-BALL_Y); w = sm(ph, RUN_ST, RUN_ST+0.10)*(1-sm(ph, 0.90, 1.0)); P['toep'+k] = pit*w; P['knee'+k] = np.array([sg*0.06, 0, 1.0])
-        c = np.cos(2*np.pi*(ph+0.02)); A = -16-29*c; B = A+89-6*c           # рука навстречу ноге: локоть ~90°, вперёд — до груди, назад — кисть у бедра
-        n_ = len(WARN); curl_fk(P, k, A, B, 18+7*c, -0.08+0.20*c); del WARN[n_:]; P['palm'+k] = nz(np.array([-sg*1.0, -0.12, 0.10]))
+        n = int(np.floor(cy+dp+1e-9)); ph = min(max(cy+dp-n, 0.0), 1.0); pit = _rp(ph); yaw = 4; ank = lambda b, p: heel_ball(b, p, sd, yaw)
+        if ph <= RUN_ST: b = run_stance(k, sg, n, ph)
+        else:                                                              # мах: начало и конец точно совпадают с опорой — без рывка при отрыве и касании
+            tb = lambda q: (n-dp+q)*RUN_T; e = 0.012
+            def gap(q, m, f):                                              # расхождение маха и опоры и его скорость
+                hq = _hj((q-dp) % 1, RUN_Y0, sd, tb(q)); return ank(run_stance(k, sg, m, q if m == n else q-1), _rp(q))-run_swing(k, sd, sg, q, hq, 0.0, n)
+            key = (k, n % RUN_CYC)
+            if key not in RUN_FIX:
+                o0, o1 = gap(RUN_ST, n, 0), gap(RUN_ST-e, n, 0); l0, l1 = gap(1.0, n+1, 0), gap(1.0+e, n+1, 0); RUN_FIX[key] = _H([RUN_ST, 1.0], np.array([o0, l0]), np.array([(o0-o1)/e, (l1-l0)/e]))
+            a = run_swing(k, sd, sg, ph, _hj(ph0, RUN_Y0, sd, t), 0.0, n)+RUN_FIX[key](ph); b = a+Ry(yaw*sg)@Rx(pit)@(RP[sd+'ToeBase']-RP[sd+'Foot'])
+        P['foot'+k] = (b[0], b[2], pit, b[1]-BALL_Y); P['toep'+k] = pit-run_flex(ph); P['knee'+k] = np.array([sg*0.06, 0, 1.0])
+        m = 1+0.07*_K*_sl(t, 1, 1.0+0.9*dp); c = np.cos(2*np.pi*(ph+0.015)); cl = np.cos(2*np.pi*(ph-0.035)); A = -15-32*c*m+2.5*np.cos(4*np.pi*ph); B = A+90-14*cl        # рука навстречу ноге: сзади локоть раскрывается, впереди сгибается
+        n_ = len(WARN); curl_fk(P, k, A, B, 19+9*c, -0.08+0.23*c); del WARN[n_:]; P['palm'+k] = nz(np.array([-sg*0.92, -0.38, 0.05])); P['wrist'+k] = 5*np.sin(2*np.pi*(ph-0.05))
     return P
+from scipy.interpolate import CubicHermiteSpline as _H
 for _h in HANDS.values():                                                  # свободный кулак: пальцы собраны, но не сжаты
     if isinstance(_h, dict) and 'poses' in _h:
         _h['poses']['loose'] = {}
-        for _b, _a in _h['poses']['fist'].items(): _a, _r = np.array(_a, float), np.array(_h['poses']['relax'][_b], float); _r = _r if _a@_r >= 0 else -_r; _v = _a*0.55+_r*0.45; _h['poses']['loose'][_b] = (_v/np.linalg.norm(_v)).tolist()
+        for _b, _a in _h['poses']['fist'].items(): _a, _r = np.array(_a, float), np.array(_h['poses']['relax'][_b], float); _r = _r if _a@_r >= 0 else -_r; _v = _a*0.68+_r*0.32; _h['poses']['loose'][_b] = (_v/np.linalg.norm(_v)).tolist()
 _fps, FPS = FPS, RUN_FPS                                                    # бег быстрый — 60 кадров в секунду
-animate('treadmill_run', [(0, dict(s=0)), (RUN_T, dict(s=1))], props_fn=tread_props, hand='loose', fn=run_fn, live=False)
+animate('treadmill_run', [(0, dict(s=0)), (RUN_TT, dict(s=1))], props_fn=tread_props, hand='loose', fn=run_fn, live=False)
 FPS = _fps

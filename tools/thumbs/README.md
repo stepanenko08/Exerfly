@@ -26,5 +26,5 @@
 ## Камера, которая едет за человеком (28.12.2026)
 Для упражнений, где есть и высокий прыжок, и поза на полу (бёрпи): после съёмки петли вместо anim.py — `python3 follow.py burpee 24 1.5`. Кадр плавно приближается, пока человек на полу; сразу пишет .anim.webp и .poster.webp, дальше video.py как обычно. Чётче, если снимать петлю в 1280x1120 (размер в r.html и loopfast.py).
 
-## Велотренажёр (29.12.2026)
-Карточку снимать не с моделей сайта, а с коротких: собрать `BK_CARD=1 PROC_ONLY=1 PONLY=stationary_bike python3 build2.py …` и положить сюда как m.glb / f.glb (петля 3 с, стык без скачка). Дальше `loopfast.py 24 stationary-bike:0.03` (72 кадра), .anim.webp без minimize_size (method=4), poster — кадр 0 с той же обрезкой, фото — photos.py, MP4 — video.py 24.
+## Велотренажёр и бег (29.12.2026)
+Карточки снимать не с моделей сайта, а с коротких: собрать `BK_CARD=1 RUN_CARD=1 PROC_ONLY=1 PONLY=stationary_bike,treadmill_run python3 build2.py …` и положить сюда как m.glb / f.glb (петли 3 с и 1,47 с, стык без скачка). Дальше `loopfast.py 24 stationary-bike:0.03 treadmill-run:0.17` (72 и 35 кадров), .anim.webp без minimize_size (method=4), poster — кадр 0 с той же обрезкой, фото — photos.py (доли в MOMENT — для коротких моделей), MP4 — video.py 24.

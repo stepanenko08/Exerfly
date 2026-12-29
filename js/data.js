@@ -15,7 +15,7 @@ EXERFLY.GROUP_KEYS = ['legs', 'back', 'chest', 'shoulders', 'arms', 'core', 'ful
 EXERFLY.EQUIPMENT_KEYS = ['bodyweight', 'dumbbells', 'barbell', 'bench', 'bar', 'dips', 'machine', 'cable', 'rack', 'kettlebell', 'treadmill', 'bike'];
 
 /* у каких упражнений есть кадр для карточки каталога: img/ex/<id>-m.webp и <id>-f.webp (рендер с 3D-моделей) */
-EXERFLY.THUMB_V = '20261229';   // менять, когда фото пересняты, — иначе браузер какое-то время показывает старые
+EXERFLY.THUMB_V = '20261229b';   // менять, когда фото пересняты, — иначе браузер какое-то время показывает старые
 EXERFLY.THUMBS = ['squat', 'back-squat', 'deadlift', 'romanian-deadlift', 'lunge', 'bulgarian-split-squat', 'hip-thrust', 'leg-press', 'calf-raise', 'overhead-squat', 'pistol-squat', 'kettlebell-deadlift','pullup','lat-pulldown','barbell-row','dumbbell-row','back-extension','pushup','bench-press','incline-dumbbell-press','dumbbell-fly','dips','overhead-press','lateral-raise','face-pull','barbell-curl','hammer-curl','skull-crusher','triceps-pushdown','dumbbell-curl','plank','crunch','hanging-leg-raise','bicycle-crunch','clean-and-jerk','treadmill-run', 'burpee', 'stationary-bike'];
 /* у каких из них есть живой кадр (петля движения): img/ex/<id>-m.anim.webp — на компьютере при наведении, на телефоне пока карточка на экране */
 /* петли в виде видео MP4 (лёгкие, работают и в Safari): файлы img/ex/<id>-<m|f>-<dark|light>.mp4; если видео не запустилось — играет .anim.webp */
