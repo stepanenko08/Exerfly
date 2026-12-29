@@ -24,7 +24,9 @@
   const DEFAULT_LANG = 'sk';
   const app = document.getElementById('app');
   let PROG = null; /* программы тренировок — js/programs.js, подключаются перед роутером */
-  const byId = Object.fromEntries(D.EXERCISES.map(e => [e.id, e]));
+  const byId = Object.assign(Object.create(null), Object.fromEntries(D.EXERCISES.map(e => [e.id, e])));
+  /* адрес страницы без #; битая ссылка (например, «#%») не должна ронять сайт */
+  const hashId = () => { const h = location.hash.slice(1); try { return decodeURIComponent(h); } catch (e) { return h; } };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /* ---------- состояние ---------- */
@@ -54,11 +56,11 @@
   /* состояние аккаунта: api появляется, когда загрузился Firebase */
   const ACC = { api: null, ready: false, failed: false, user: null, data: null, mode: 'in', busy: false, err: '', sent: '' };
   const HEART = '<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3s-7.6-4.6-9.2-9.4C1.7 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.3 0 5.5 3.1 4.4 6.4-1.6 4.8-9.2 9.4-9.2 9.4Z"/></svg>';
-  function toast(msg) {
+  function toast(msg, ms) {
     let el = document.getElementById('toast');
     if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
     el.textContent = msg; el.classList.add('show');
-    clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2200);
+    clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), ms || 2200);
   }
   const L = () => D.LANG[S.lang];
   const T = () => L().ui;
@@ -126,6 +128,8 @@
     themeBtn.setAttribute('aria-checked', String(theme === 'dark'));
     const fav = document.getElementById('favicon');
     if (fav) fav.href = `assets/logo/favicon-${theme}.svg?v=2`;
+    /* полоса браузера на телефоне — в цвет темы сайта, а не системы */
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = theme === 'dark' ? '#0B0C0E' : '#F1F2F4'; });
   }
   /* значки переключателя: на светлую оживает только солнце, на тёмную — только луна и вокруг неё падают звёзды */
   // звёзды и блески — в отдельном слое: во время смены темы он рисуется поверх переключателя
@@ -760,11 +764,13 @@
   }
   /* сердечко: добавили в избранное — слегка «выпрыгивает» вперёд, убрали — сжимается и покачивается */
   function popHeart(btn) { if (btn) btn.classList.add(btn.getAttribute('aria-pressed') === 'true' ? 'pop' : 'unpop'); }
+  /* сердечки, нажатые, пока Firebase ещё не ответил: если пользователь вошёл — отправляем их в аккаунт, а список браузера возвращаем как был */
+  const earlyFav = new Map(); let favBefore = [];
   function toggleFav(id) {
     const on = !FAV.has(id);
     on ? FAV.add(id) : FAV.delete(id);
     if (ACC.user && ACC.api) ACC.api.setFav(id, on).catch(() => toast(T().acc.saveErr));
-    else saveFav();
+    else { if (!ACC.ready) { if (!earlyFav.size) favBefore = localFav(); earlyFav.set(id, on); } saveFav(); }
   }
 
   function toggle(set, v) { set.has(v) ? set.delete(v) : set.add(v); }
@@ -837,7 +843,7 @@
   };
   const camMax = md => (Math.max(parseFloat(md.max), parseFloat(camOrbit(md).split(/\s+/)[2]) + 1)).toFixed(1) + 'm';
   phoneMQ.addEventListener && phoneMQ.addEventListener('change', () => {
-    const mv = document.getElementById('mv'), ex = byId[decodeURIComponent(location.hash.slice(1))];
+    const mv = document.getElementById('mv'), ex = byId[hashId()];
     if (!mv || !ex || !ex.model) return;
     mv.maxCameraOrbit = `auto 88deg ${camMax(ex.model)}`; mv.cameraOrbit = camOrbit(ex.model);
   });
@@ -1130,7 +1136,7 @@
   const TAB_QUIZ = '<svg class="me-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.1"/><circle cx="9" cy="17" r="2.1"/></svg>';
   const isAccPage = () => location.hash.slice(1) === 'account';
   function syncNav() {
-    const cur = isAccPage() ? 'account' : PROG && PROG.handles(decodeURIComponent(location.hash.slice(1))) ? 'programs' : 'ex';
+    const cur = isAccPage() ? 'account' : PROG && PROG.handles(hashId()) ? 'programs' : 'ex';
     document.querySelectorAll('#nav [data-nav], #nav-me, #tabbar [data-nav]').forEach(a => { if (a.dataset.nav === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   }
   const GOOGLE_G = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
@@ -1216,6 +1222,7 @@
             <div class="fld acc-mail"><span>${esc(a.email)}</span><p class="acc-val" title="${esc(u.email)}">${esc(u.email)}</p>${u.google ? `<p class="acc-via">${GOOGLE_G}<span>${esc(u.password ? a.viaGoogle : a.googlePass)}</span></p>` : ''}</div>
             ${u.password ? `<button type="button" class="btn acc-pass" data-acc="pass">${esc(a.changePass)}</button>` : ''}
             <button type="button" class="btn acc-out" data-acc="out">${esc(a.signOut)}</button>
+            <button type="button" class="linkbtn acc-del" data-acc="del">${esc(a.delAcc)}</button>
           </section>
           ${bodyBox(a)}
           <section class="box acc-card">
@@ -1239,6 +1246,13 @@
     if (el.scrollWidth <= el.clientWidth) return;
     const base = parseFloat(getComputedStyle(el).fontSize);
     el.style.fontSize = Math.max(10, Math.floor(base * el.clientWidth / el.scrollWidth * 10 - 1) / 10) + 'px';
+  }
+  /* сохранение в профиле: если сервер не ответил (нет сети или она очень медленная), говорим, что запись пока на устройстве, —
+     Firebase отправит её сам, когда связь появится. apply — обновить страницу, undo — если сервер отказал */
+  function savedToast(done, apply, undo) {
+    const a = T().acc; let told = false;
+    const later = setTimeout(() => { told = true; apply(); toast(T().acc.savedLater, 4500); }, navigator.onLine === false ? 300 : 5000);
+    done.then(() => { clearTimeout(later); if (!told) { apply(); toast(a.saved); } }, () => { clearTimeout(later); if (undo) undo(); toast(T().acc.saveErr); });
   }
   /* поля формы сохраняем при перерисовке (смена языка, ошибка) */
   function keepForm(fn) {
@@ -1285,6 +1299,7 @@
     }
     else if (act === 'out') confirmSignOut();
     else if (act === 'pass') passDialog();
+    else if (act === 'del') delDialog();
     else if (act === 'ava') avaDialog();
     else if (act === 'fav') { S.favOnly = true; location.hash = ''; }
     else if (act === 'reload') location.reload();
@@ -1307,15 +1322,15 @@
     const f = e.target, a = T().acc, val = n => (f.elements[n] ? f.elements[n].value.trim() : '');
     if (f.id === 'acc-name') {
       const name = val('name');
-      ACC.api.setName(name).then(() => { if (ACC.user) ACC.user.name = name; toast(a.saved); renderHeader(); renderAccount(); }).catch(() => toast(a.saveErr));
+      const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+      savedToast(ACC.api.setName(name), () => { if (ACC.user) ACC.user.name = name; renderHeader(); if (isAccPage()) keepTyped(renderAccount); }, () => { btn.disabled = false; });
       return;
     }
     if (f.id === 'acc-body') {
       const num = n => (val(n) === '' ? null : Number(val(n)));
       const body = { birth: val('birth') || null, height: num('height'), weight: num('weight') };
       f.querySelector('[type="submit"]').disabled = true;
-      ACC.api.setBody(body).then(() => { ACC.data = { ...ACC.data, ...body }; toast(a.saved); if (isAccPage()) renderAccount(); })
-        .catch(() => { toast(a.saveErr); f.querySelector('[type="submit"]').disabled = false; });
+      savedToast(ACC.api.setBody(body), () => { ACC.data = { ...ACC.data, ...body }; if (isAccPage()) keepTyped(renderAccount); }, () => { f.querySelector('[type="submit"]').disabled = false; });
       return;
     }
     const m = ACC.mode, email = val('email'), pass = f.elements.password ? f.elements.password.value : '', name = val('name');
@@ -1400,6 +1415,51 @@
         const email = ACC.user.email; err.textContent = ''; busy(true);
         ACC.api.resetPassword(email, S.lang).then(() => { ok.textContent = fill(a.resetSent, { email }); ok.hidden = false; busy(false); }, fail);
       } else if (b.classList.contains('pw-eye')) {
+        const i = b.previousElementSibling, show = i.type === 'password';
+        i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show));
+        b.setAttribute('aria-label', show ? a.hide : a.show); b.title = show ? a.hide : a.show;
+      }
+    });
+    d.addEventListener('close', () => { window.removeEventListener('hashchange', gone); d.remove(); });
+    window.addEventListener('hashchange', gone);
+    document.body.appendChild(d);
+    d.showModal();
+  }
+  /* удаление аккаунта навсегда: подтверждается паролем, а при входе через Google — окном Google */
+  function delDialog() {
+    if (document.querySelector('.ask')) return;
+    const a = T().acc, u = ACC.user, d = document.createElement('dialog'); let busy = false;
+    d.className = 'ask';
+    d.setAttribute('aria-labelledby', 'ask-title');
+    d.innerHTML = `<form class="ask-box" novalidate><h2 id="ask-title">${esc(a.delAsk)}</h2><p class="p-ask-txt">${esc(a.delText)}</p>
+      ${u.password ? `<input type="email" autocomplete="username" value="${esc(u.email)}" hidden readonly>
+      <label class="fld"><span>${esc(a.delPass)}</span><span class="pw"><input name="pass" type="password" autocomplete="current-password" maxlength="100"><button type="button" class="pw-eye" aria-pressed="false" aria-label="${esc(a.show)}" title="${esc(a.show)}">${EYE}</button></span></label>`
+        : `<p class="p-ask-txt">${esc(a.delGoogle)}</p>`}
+      <p class="acc-err" role="alert"></p>
+      <div class="ask-btns"><button type="button" class="btn" data-no autofocus>${esc(a.outNo)}</button><button type="submit" class="btn ask-yes">${esc(a.delYes)}</button></div></form>`;
+    const f = d.querySelector('form'), err = d.querySelector('.acc-err'), yes = d.querySelector('[type="submit"]'), no = d.querySelector('[data-no]');
+    const setBusy = on => { busy = on; yes.disabled = no.disabled = on; yes.textContent = on ? a.busy : a.delYes; };
+    f.addEventListener('submit', e => {
+      e.preventDefault(); if (busy) return;
+      const pass = u.password ? f.elements.pass.value : null; err.textContent = '';
+      if (pass === '') { err.textContent = a.errFill; f.elements.pass.focus(); return; }
+      if (navigator.onLine === false) { err.textContent = a.errNet; return; }
+      setBusy(true);
+      ACC.api.deleteAccount(pass).then(() => {
+        if (PROG) PROG.forget(u.uid);
+        d.close(); toast(a.delDone, 3500);
+      }, e => {
+        console.error(e); setBusy(false); const c = e && e.code;
+        err.textContent = c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request' ? '' : c === 'auth/user-mismatch' ? a.delOther : c === 'exerfly/delete' ? a.delErr
+          : pass !== null && (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/invalid-login-credentials') ? a.errOld : authErr(e);
+      });
+    });
+    const gone = () => { if (!busy) d.close(); };
+    d.addEventListener('cancel', e => { if (busy) e.preventDefault(); }); // пока идёт удаление, окно не закрывается
+    d.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b === no) d.close();
+      else if (b.classList.contains('pw-eye')) {
         const i = b.previousElementSibling, show = i.type === 'password';
         i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show));
         b.setAttribute('aria-label', show ? a.hide : a.show); b.title = show ? a.hide : a.show;
@@ -1508,9 +1568,9 @@
         if (crop) { st.p = cut(0.85); if (st.p.length > 120000) st.p = cut(0.65); }
         const next = AV.clean(st);
         /* ответа сервера не ждём: без сети изменение уйдёт позже */
-        ACC.api.setAvatar(next).catch(() => toast(a.saveErr));
+        savedToast(ACC.api.setAvatar(next), () => {});
         ACC.data = { ...ACC.data, avatar: next };
-        d.close(); renderHeader(); if (isAccPage()) renderAccount(); toast(a.saved);
+        d.close(); renderHeader(); if (isAccPage()) renderAccount();
         const again = app.querySelector('.ava-btn'); if (again) again.focus({ preventScroll: true });
       }
     });
@@ -1524,7 +1584,12 @@
     const was = ACC.user, before = [...FAV].sort().join(), first = !ACC.ready, bodyBefore = bodyKey(), avaBefore = avaKey();
     ACC.ready = true; ACC.user = user; ACC.data = data;
     if (user && data) { FAV.clear(); data.fav.forEach(id => byId[id] && FAV.add(id)); }
-    else if (!user) { FAV.clear(); localFav().forEach(id => FAV.add(id)); if (was) ACC.mode = 'in'; }
+    if (user && earlyFav.size) {
+      earlyFav.forEach((on, id) => { on ? FAV.add(id) : FAV.delete(id); ACC.api.setFav(id, on).catch(() => toast(T().acc.saveErr)); });
+      store.set('exerfly-fav', JSON.stringify(favBefore));
+    }
+    earlyFav.clear();
+    if (!user) { FAV.clear(); localFav().forEach(id => FAV.add(id)); if (was) ACC.mode = 'in'; }
     if (PROG) PROG.onAccount();
     const favChanged = before !== [...FAV].sort().join();
     const userChanged = !!was !== !!user || (was && user && (was.uid !== user.uid || was.name !== user.name));
@@ -1534,7 +1599,7 @@
     }
     const avaChanged = avaBefore !== avaKey();
     if (avaChanged && !userChanged) renderHeader();
-    if (isAccPage()) { if (first || userChanged || favChanged || avaChanged || bodyBefore !== bodyKey()) { ACC.err = ''; renderAccount(); } }
+    if (isAccPage()) { if (first || userChanged || favChanged || avaChanged || bodyBefore !== bodyKey()) { ACC.err = ''; keepTyped(renderAccount); } }
     else if (favChanged) {
       if (onCatalog && document.getElementById('results')) refresh();
       else { const fb = app.querySelector('.fav-big'); if (fb && byId[fb.dataset.v]) fb.outerHTML = favBtn(byId[fb.dataset.v], 'fav-big'); }
@@ -1571,8 +1636,12 @@
   }, { passive: true });
   function route(keepScroll) {
     tabbarEl.classList.remove('away'); tbLastY = window.scrollY;
-    const id = decodeURIComponent(location.hash.slice(1));
+    const id = hashId();
     PROG.leave();
+    /* ушли из каталога с открытыми фильтрами (кнопка «Назад» на телефоне) — закрываем их, иначе новая страница не прокручивается */
+    if (id && (id === 'account' || PROG.handles(id) || byId[id])) { S.panel = false; sheetOpen = false; document.documentElement.classList.remove('sheet-open'); }
+    /* неизвестный адрес — показываем каталог и убираем его из строки, иначе кнопки каталога не работают */
+    else if (id) history.replaceState(history.state, '', location.pathname + location.search);
     if (id === 'account') {
       if (keepScroll !== true) { ACC.mode = 'in'; ACC.err = ''; ACC.sent = ''; }
       if (onCatalog) catalogScroll = window.scrollY;

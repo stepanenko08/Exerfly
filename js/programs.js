@@ -30,11 +30,11 @@ EXERFLY.PLANS = [
 window.EXERFLY_PROGRAMS = function (C) {
   const { D, S, ACC, app, byId, esc, T, L, exText, bodyMap, levelHTML, plural, fmtRest, store, toast, MODELS, camMax, norm, fill, noFocusFrame } = C;
   const P = () => T().prog;
-  const ready = Object.fromEntries(D.WORKOUTS.map(w => [w.id, w]));
-  const plans = Object.fromEntries(D.PLANS.map(p => [p.id, p]));
+  const dict = list => Object.assign(Object.create(null), Object.fromEntries(list.map(x => [x.id, x])));
+  const ready = dict(D.WORKOUTS), plans = dict(D.PLANS);
   const json = (k, def) => { try { const v = JSON.parse(store.get(k) || 'null'); return v == null ? def : v; } catch (e) { return def; } };
   const put = (k, v) => store.set(k, JSON.stringify(v));
-  const route = () => decodeURIComponent(location.hash.slice(1));
+  const route = () => { const h = location.hash.slice(1); try { return decodeURIComponent(h); } catch (e) { return h; } };
   const handles = id => /^(programs|workout|history)$|^(program|plan|edit)\//.test(id);
   const go = h => { if (route() === h) render(); else location.hash = h; };
   const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n >= 0 ? n : null; };
@@ -355,7 +355,7 @@ window.EXERFLY_PROGRAMS = function (C) {
   let summary = null, tickT = 0, lock = null, audio = null;
   const keep = () => put('exerfly-workout', WO);
   const count = w => { let a = 0, b = 0; w.items.forEach(i => i.sets.forEach(s => { b++; if (s.done) a++; })); return { a, b }; };
-  const fmtSet = (s, ex) => `${s.w != null ? fmtNum(s.w) + ' ' + P().kg + ' × ' : ''}${s.r}${unit(ex) ? ' ' + unit(ex) : ''}`;
+  const fmtSet = (s, ex) => `${s.w != null ? fmtNum(s.w) + ' ' + P().kg + ' × ' : ''}${s.r == null ? '—' : s.r}${unit(ex) ? ' ' + unit(ex) : ''}`;
   const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, p = n => String(n).padStart(2, '0'); return (h ? h + ':' + p(m) : m) + ':' + p(s % 60); };
 
   async function start(id, plan) {
@@ -479,7 +479,7 @@ window.EXERFLY_PROGRAMS = function (C) {
     else {
       const r = num(s.r);
       if (!r) { const i = app.querySelector(`.wo-row input[data-n="${n}"][data-k="r"]`); toast(P().errReps); i.focus(); return; }
-      s.done = true; WO.lastAt = Date.now();
+      s.done = true; s.ok = s.r; WO.lastAt = Date.now();
       /* вес этого подхода подставляем в следующие, где он ещё не указан */
       if (hasWeight(ex)) it.sets.slice(n + 1).forEach(o => { if (!o.done && !o.w) o.w = s.w; });
       const c = count(WO); WO.restEnd = it.rest && c.a < c.b ? Date.now() + it.rest * 1000 : 0;
@@ -501,7 +501,7 @@ window.EXERFLY_PROGRAMS = function (C) {
     /* конец — время последнего отмеченного подхода: если забыли нажать «Завершить», длительность не раздувается */
     const e = {
       id: WO.id, ref: WO.ref, name: WO.name, plan: WO.plan, uid: uid() || (ACC.ready ? null : WO.uid), startedAt: WO.startedAt, finishedAt: WO.lastAt || Date.now(), total: c.b,
-      items: WO.items.map(i => ({ ex: i.ex, sets: i.sets.filter(s => s.done).map(s => ({ w: hasWeight(byId[i.ex]) ? num(s.w) || null : null, r: num(s.r) })) })).filter(i => i.sets.length)
+      items: WO.items.map(i => ({ ex: i.ex, sets: i.sets.filter(s => s.done).map(s => ({ w: hasWeight(byId[i.ex]) ? num(s.w) || null : null, r: num(s.r) || num(s.ok) })) })).filter(i => i.sets.length)
     };
     /* сначала в браузер, в аккаунт — следом: запись не потеряется, даже если сеть пропала */
     put('exerfly-log', [e, ...localLog()].slice(0, 100));
@@ -574,7 +574,10 @@ window.EXERFLY_PROGRAMS = function (C) {
   });
   /* вышли из поля — показываем число, которое реально сохранится (границы 1–10 подходов и т. д.) */
   app.addEventListener('change', e => {
-    const el = e.target; if (!route().startsWith('edit/') || !draft || !el.dataset.k) return;
+    const el = e.target;
+    /* в отмеченном подходе стёрли повторы — возвращаем прежнее число, иначе в историю попал бы пустой подход */
+    if (route() === 'workout' && WO && el.dataset.k === 'r') { const s = WO.items[WO.cur].sets[+el.dataset.n]; if (s && s.done && s.ok) { if (num(s.r)) s.ok = s.r; else { s.r = s.ok; el.value = s.r; } keep(); } return; }
+    if (!route().startsWith('edit/') || !draft || !el.dataset.k) return;
     const i = +el.dataset.i, c = cleanItems([draft.items[i]])[0]; draft.items[i] = c; const v = c[el.dataset.k]; el.value = v == null ? '' : v; editSum();
   });
   /* свет рамок у карточек идёт за курсором, как в календаре Windows; при прокрутке пересчитываем по последнему положению */
@@ -621,5 +624,11 @@ window.EXERFLY_PROGRAMS = function (C) {
     else if (id.startsWith('plan/')) renderPlan(id.slice(5));
     else renderEdit(id);
   }
-  return { handles, render, leave, onAccount };
+  /* аккаунт удалён: убираем с устройства его историю и начатую тренировку */
+  function forget(u) {
+    put('exerfly-log', localLog().filter(e => e.uid !== u));
+    if (WO && WO.uid === u) { WO = null; keep(); }
+    summary = null; draft = null; Object.assign(DATA, { uid: null, presets: [], log: [], ready: false, error: false, fresh: false });
+  }
+  return { handles, render, leave, onAccount, forget };
 };

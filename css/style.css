@@ -397,7 +397,7 @@ ul.grid { list-style: none; margin: 0; padding: 0; }
 .back { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-size: 14px; font-weight: 700; padding: 8px 14px 8px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
 .back:hover { border-color: var(--ink); }
 .ex-head { padding-block: 22px 24px; display: grid; gap: 10px; }
-.ex-head h1 { font: 700 clamp(32px, 5vw, 60px)/1.02 var(--f-display); letter-spacing: -.03em; margin: 0; text-wrap: balance; }
+.ex-head h1 { font: 700 clamp(32px, 5vw, 60px)/1.02 var(--f-display); letter-spacing: -.03em; margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
 .ex-head .eyebrow, .ex-head .sub { margin: 0; }
 .ex-head h1:focus, .hero h1:focus { outline: none; }
 .ex-head .sub { color: var(--muted); font-weight: 600; }
@@ -744,6 +744,7 @@ input[type="date"] { min-width: 0; -webkit-appearance: none; appearance: none; }
 .acc-via .g-logo { width: 14px; height: 14px; }
 .acc-out { justify-self: start; }
 .acc-pass { justify-self: start; align-self: flex-start; }
+.acc-del { justify-self: start; align-self: flex-start; font-size: 13px; }
 .ask-box .acc-err:empty { display: none; }
 .ask-box .acc-ok, .ask-box .acc-err { margin: 0; }
 .acc-stat { margin: 0; display: flex; align-items: baseline; gap: 10px; }

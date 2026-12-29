@@ -75,7 +75,11 @@ U.onAuthStateChanged(auth, user => {
   /* запасной выход: если данные аккаунта не пришли за 3 с (нет сети) — показываем аккаунт без них */
   if (!authReady) readyTimer = setTimeout(() => { authReady = true; emit(); }, 3000);
   /* данные аккаунта приходят сразу и потом при каждом изменении — в том числе с другого устройства */
-  unsubDoc = F.onSnapshot(userRef(user.uid), snap => {
+  watchDoc(user.uid);
+  emit();
+});
+function watchDoc(uid) {
+  unsubDoc = F.onSnapshot(userRef(uid), snap => {
     data = snap.exists() ? snap.data() : {};
     if (!Array.isArray(data.fav)) data.fav = [];
     data.exists = snap.exists();
@@ -83,13 +87,14 @@ U.onAuthStateChanged(auth, user => {
     authReady = true; clearTimeout(readyTimer);
     emit();
   }, err => { console.error('Exerfly: ошибка чтения данных аккаунта', err); data = { fav: [], exists: false, error: err.code }; authReady = true; clearTimeout(readyTimer); emit(); });
-  emit();
-});
+}
 
 /* первый документ пользователя: имя, email и (если в аккаунте ещё нет избранного) сердечки из браузера */
-async function ensureDoc(user, name, localFav) {
+async function ensureDoc(user, name, localFav, isNew) {
   const ref = userRef(user.uid);
   const snap = await F.getDoc(ref).catch(() => null);
+  /* данные не прочитались (пропала сеть): ничего не пишем, иначе избранное и имя в аккаунте затрутся */
+  if (!snap && !isNew) return;
   if (snap && snap.exists()) {
     const d = snap.data();
     const patch = {};
@@ -113,7 +118,7 @@ window.EXERFLY_ACCOUNT = {
     const cred = await U.createUserWithEmailAndPassword(auth, email, password);
     if (name) await U.updateProfile(cred.user, { displayName: name }).catch(() => {});
     if (current) current.name = name;
-    await ensureDoc(cred.user, name, localFav);
+    await ensureDoc(cred.user, name, localFav, true);
   },
   async signIn(email, password, localFav) {
     const cred = await U.signInWithEmailAndPassword(auth, email, password);
@@ -134,10 +139,37 @@ window.EXERFLY_ACCOUNT = {
     await U.updatePassword(user, newPass);
   },
 
+  /* удаление аккаунта навсегда. Firebase требует свежего подтверждения: пароль или окно Google (pass === null).
+     Сначала стираем данные, потом сам вход: после него доступа к данным уже нет */
+  async deleteAccount(pass) {
+    const user = auth.currentUser, uid = user.uid;
+    if (pass !== null) await U.reauthenticateWithCredential(user, U.EmailAuthProvider.credential(user.email, pass));
+    else { const g = new U.GoogleAuthProvider(); g.setCustomParameters({ login_hint: user.email }); await U.reauthenticateWithPopup(user, g); }
+    /* перестаём следить за базой: иначе сайт увидит пустую историю и отправит туда тренировки из браузера */
+    if (unsubDoc) { unsubDoc(); unsubDoc = null; }
+    trainUnsub.forEach(f => f()); trainUnsub = [];
+    /* без сети Firebase ждёт бесконечно — через 20 с считаем, что связи нет */
+    const net = p => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error('timeout'), { code: 'exerfly/timeout' })), 20000); })]).finally(() => clearTimeout(t)); };
+    const clear = async name => {
+      for (;;) {
+        const snap = await net(F.getDocsFromServer(F.query(colRef(uid, name), F.limit(300))));
+        if (snap.empty) return;
+        const batch = F.writeBatch(db); snap.docs.forEach(d => batch.delete(d.ref)); await net(batch.commit());
+      }
+    };
+    try {
+      await clear('presets'); await clear('log');
+      await net(F.deleteDoc(userRef(uid)));
+      await net(U.deleteUser(user));
+    } catch (e) { if (auth.currentUser) { watchDoc(uid); watchTraining(); } throw Object.assign(new Error('delete failed'), { code: 'exerfly/delete', cause: e }); }
+  },
+
   async setName(name) {
     if (!auth.currentUser) return;
-    await U.updateProfile(auth.currentUser, { displayName: name }).catch(() => {});
-    await F.setDoc(userRef(auth.currentUser.uid), { name, updatedAt: F.serverTimestamp() }, { merge: true });
+    /* сначала база: без сети запись сразу ложится в копию на устройстве; профиль входа обновляем следом, его ответа не ждём */
+    const saved = F.setDoc(userRef(auth.currentUser.uid), { name, updatedAt: F.serverTimestamp() }, { merge: true });
+    U.updateProfile(auth.currentUser, { displayName: name }).catch(() => {});
+    await saved;
   },
   /* дата рождения ('ГГГГ-ММ-ДД'), рост (см), вес (кг); пустое поле — null */
   async setBody(body) {
