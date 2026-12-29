@@ -78,7 +78,7 @@ EXERFLY.LANG.sk = {
     lower_back: 'Driek', glutes: 'Sedacie svaly', quads: 'Štvorhlavý sval', hamstrings: 'Zadné stehenné svaly', calves: 'Lýtka'
   },
   groups: { legs: 'Nohy a zadok', back: 'Chrbát', chest: 'Hrudník', shoulders: 'Ramená', arms: 'Ruky', core: 'Brucho a stred tela', fullbody: 'Celé telo', cardio: 'Kardio' },
-  equipment: { bodyweight: 'Vlastná váha', dumbbells: 'Jednoručky', barbell: 'Veľká činka', bench: 'Lavica', bar: 'Hrazda', dips: 'Bradlá', machine: 'Stroj', cable: 'Kladka', rack: 'Stojan', kettlebell: 'Kettlebell', treadmill: 'Bežecký pás' },
+  equipment: { bodyweight: 'Vlastná váha', dumbbells: 'Jednoručky', barbell: 'Veľká činka', bench: 'Lavica', bar: 'Hrazda', dips: 'Bradlá', machine: 'Stroj', cable: 'Kladka', rack: 'Stojan', kettlebell: 'Kettlebell', treadmill: 'Bežecký pás', bike: 'Rotoped' },
   levels: { 1: 'Začiatočník', 2: 'Mierne pokročilý', 3: 'Pokročilý' },
   ex: {
     'squat': { name: 'Drepy', short: 'Základný cvik na nohy: učí správne ohýbať bedrá a kolená.',
@@ -177,6 +177,7 @@ EXERFLY.LANG.sk = {
     'burpee': { name: 'Burpee', short: 'Cvik na celé telo bez náčinia: drep, kľuk a výskok v jednom pohybe.',
       steps: ['Postav sa, chodidlá na šírku ramien. Choď do drepu a polož dlane na zem pred chodidlá.', 'Prenes váhu na ruky a odskoč nohami dozadu do vzporu ležmo, telo je rovné.', 'Urob kľuk: klesni hrudníkom takmer k zemi a vytlač sa hore.', 'Priskoč nohami späť k rukám do drepu.', 'Vyskoč hore s rukami nad hlavou a mäkko dopadni na pokrčené kolená.'],
       mistakes: ['Prepadnutá panva vo vzpore', 'Tvrdý dopad na vystreté nohy', 'Príliš rýchle tempo na úkor techniky'] },
-    'treadmill-run': {"name": "Beh na bežeckom páse", "short": "Rovnomerný beh na páse na vytrvalosť a spaľovanie kalórií.", "steps": ["Začni 5 minútami chôdze na zahriatie.", "Postupne zvýš rýchlosť na pohodlný beh, pri ktorom sa dá rozprávať.", "Dopadaj pod ťažisko, krok krátky a rýchly, ruky ohnuté v lakťoch.", "Na konci spomaľ na chôdzu na 3–5 minút."], "mistakes": ["Držanie sa madiel", "Príliš dlhý krok a dopad na pätu", "Pohľad pod nohy"]}
+    'treadmill-run': {"name": "Beh na bežeckom páse", "short": "Rovnomerný beh na páse na vytrvalosť a spaľovanie kalórií.", "steps": ["Začni 5 minútami chôdze na zahriatie.", "Postupne zvýš rýchlosť na pohodlný beh, pri ktorom sa dá rozprávať.", "Dopadaj pod ťažisko, krok krátky a rýchly, ruky ohnuté v lakťoch.", "Na konci spomaľ na chôdzu na 3–5 minút."], "mistakes": ["Držanie sa madiel", "Príliš dlhý krok a dopad na pätu", "Pohľad pod nohy"]},
+    'stationary-bike': {"name": "Rotoped", "short": "Rovnomerné šliapanie do pedálov na vytrvalosť a spaľovanie kalórií, šetrné ku kĺbom.", "steps": ["Nastav sedadlo: v dolnej polohe je noha takmer vystretá, koleno mierne pokrčené.", "Sadni si rovno, polož prednú časť chodidiel na pedále a utiahni pásky.", "Chyť riadidlá: trup mierne naklonený dopredu, chrbát rovný, ramená dole, lakte mäkké.", "Šliapaj plynulo, približne 70–90 otáčok za minútu: kolená idú rovno, panva sa nehojdá, dýchaj rovnomerne.", "Začni a skonči 3–5 minútami v ľahkom tempe."], "mistakes": ["Sedadlo príliš nízko alebo príliš vysoko", "Panva sa hojdá na sedadle", "Kolená idú do strán", "Opieranie sa celou váhou o riadidlá"]}
   }
 };

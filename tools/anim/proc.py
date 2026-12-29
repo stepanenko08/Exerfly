@@ -81,7 +81,7 @@ def solve(P):
         f = P['foot'+sd[0]]
         ball = np.array([f[0], BALL_Y+(f[3] if len(f) > 3 else 0), f[1]], float)
         heel = f[2] if len(f) >= 3 else 0; yaw = P.get('toe', 8)*(1 if sd == 'Left' else -1)
-        Df = Ry(yaw)@Rx(heel); D[sd+'Foot'] = Df; D[sd+'ToeBase'] = Df if P.get('toefollow'+sd[0]) else Ry(yaw)@Rx(P.get('toep'+sd[0], 0))   # стопа подъёмом на скамье — пальцы вместе со стопой
+        Df = P['Dfoot'+sd[0]] if 'Dfoot'+sd[0] in P else Ry(yaw)@Rx(heel); D[sd+'Foot'] = Df; D[sd+'ToeBase'] = Df if P.get('toefollow'+sd[0]) else Ry(yaw)@Rx(P.get('toep'+sd[0], 0))   # стопа подъёмом на скамье — пальцы вместе со стопой
         ankle = ball - Df@(RP[sd+'ToeBase']-RP[sd+'Foot'])
         P['_ankle'+sd[0]] = ankle
     W = rig.world(po.clip(hips), 0)

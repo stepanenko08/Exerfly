@@ -1370,3 +1370,4 @@ exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'core_ex.py')
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'run_ex.py')).read())                 # бег и беговая дорожка
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'oly_ex.py')).read())                 # толчок штанги
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'burp_ex.py')).read())                # бёрпи
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bike_ex.py')).read())                # велотренажёр

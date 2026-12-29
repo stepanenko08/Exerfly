@@ -349,7 +349,7 @@ window.EXERFLY_PROGRAMS = function (C) {
 
   /* ---------- тренировка в зале ---------- */
   const NO_WEIGHT = new Set(['hanging-leg-raise']);
-  const hasWeight = ex => !NO_WEIGHT.has(ex.id) && ex.equipment.some(k => !['bodyweight', 'treadmill', 'bench', 'rack'].includes(k));
+  const hasWeight = ex => !NO_WEIGHT.has(ex.id) && ex.equipment.some(k => !['bodyweight', 'treadmill', 'bike', 'bench', 'rack'].includes(k));
   const kgLabel = ex => (ex.equipment.includes('dumbbells') && !ex.equipment.includes('barbell') ? P().kgDb : ex.equipment.some(k => k === 'bar' || k === 'dips') ? P().kgPlus : P().kg);
   let WO = (() => { const w = json('exerfly-workout', null); return w && Array.isArray(w.items) && w.items.length && w.items.every(i => byId[i.ex] && Array.isArray(i.sets)) ? w : null; })();
   let summary = null, tickT = 0, lock = null, audio = null;

@@ -78,7 +78,7 @@ EXERFLY.LANG.es = {
     lower_back: 'Lumbares', glutes: 'Glúteos', quads: 'Cuádriceps', hamstrings: 'Isquiotibiales', calves: 'Gemelos'
   },
   groups: { legs: 'Piernas y glúteos', back: 'Espalda', chest: 'Pecho', shoulders: 'Hombros', arms: 'Brazos', core: 'Abdomen y core', fullbody: 'Cuerpo completo', cardio: 'Cardio' },
-  equipment: { bodyweight: 'Peso corporal', dumbbells: 'Mancuernas', barbell: 'Barra', bench: 'Banco', bar: 'Barra de dominadas', dips: 'Paralelas', machine: 'Máquina', cable: 'Polea', rack: 'Rack', kettlebell: 'Pesa rusa', treadmill: 'Cinta de correr' },
+  equipment: { bodyweight: 'Peso corporal', dumbbells: 'Mancuernas', barbell: 'Barra', bench: 'Banco', bar: 'Barra de dominadas', dips: 'Paralelas', machine: 'Máquina', cable: 'Polea', rack: 'Rack', kettlebell: 'Pesa rusa', treadmill: 'Cinta de correr', bike: 'Bicicleta estática' },
   levels: { 1: 'Principiante', 2: 'Intermedio', 3: 'Avanzado' },
   ex: {
     'squat': { name: 'Sentadilla', short: 'Un ejercicio básico de piernas que enseña a flexionar bien la cadera y las rodillas.',
@@ -191,6 +191,7 @@ EXERFLY.LANG.es = {
       mistakes: ['La cadera se hunde en la plancha', 'Aterrizar fuerte con las piernas rectas', 'Ir demasiado rápido y perder la técnica'] },
     'treadmill-run': { name: 'Carrera en cinta', short: 'Carrera continua en cinta para ganar resistencia y quemar calorías.',
       steps: ['Empieza con 5 minutos caminando para calentar.', 'Sube poco a poco la velocidad hasta un ritmo suave en el que puedas hablar.', 'Pisa bajo tu centro de gravedad, con pasos cortos y rápidos y los codos flexionados.', 'Termina con 3–5 minutos caminando.'],
-      mistakes: ['Agarrarse a las barandillas', 'Zancada demasiado larga y aterrizar de talón', 'Mirarse los pies'] }
+      mistakes: ['Agarrarse a las barandillas', 'Zancada demasiado larga y aterrizar de talón', 'Mirarse los pies'] },
+    'stationary-bike': {"name": "Bicicleta estática", "short": "Pedaleo constante para ganar resistencia y quemar calorías, suave con las articulaciones.", "steps": ["Ajusta el sillín: abajo la pierna queda casi recta, con la rodilla un poco flexionada.", "Siéntate recto, apoya la parte delantera del pie en los pedales y ajusta las correas.", "Agarra el manillar: tronco un poco inclinado hacia delante, espalda recta, hombros bajos y codos suaves.", "Pedalea de forma fluida, a unas 70–90 rpm: las rodillas van rectas, la cadera no se balancea y la respiración es regular.", "Empieza y termina con 3–5 minutos a ritmo suave."], "mistakes": ["Sillín demasiado bajo o demasiado alto", "La cadera se balancea en el sillín", "Las rodillas se abren hacia fuera", "Apoyar todo el peso en el manillar"]}
   }
 };

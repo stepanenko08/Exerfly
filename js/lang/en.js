@@ -78,7 +78,7 @@ EXERFLY.LANG.en = {
     lower_back: 'Lower back', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', calves: 'Calves'
   },
   groups: { legs: 'Legs and glutes', back: 'Back', chest: 'Chest', shoulders: 'Shoulders', arms: 'Arms', core: 'Abs and core', fullbody: 'Full body', cardio: 'Cardio' },
-  equipment: { bodyweight: 'Bodyweight', dumbbells: 'Dumbbells', barbell: 'Barbell', bench: 'Bench', bar: 'Pull-up bar', dips: 'Dip bars', machine: 'Machine', cable: 'Cable', rack: 'Rack', kettlebell: 'Kettlebell', treadmill: 'Treadmill' },
+  equipment: { bodyweight: 'Bodyweight', dumbbells: 'Dumbbells', barbell: 'Barbell', bench: 'Bench', bar: 'Pull-up bar', dips: 'Dip bars', machine: 'Machine', cable: 'Cable', rack: 'Rack', kettlebell: 'Kettlebell', treadmill: 'Treadmill', bike: 'Exercise bike' },
   levels: { 1: 'Beginner', 2: 'Intermediate', 3: 'Advanced' },
   ex: {
     'squat': { name: 'Squat', short: 'A basic leg exercise that teaches you to bend at the hips and knees correctly.',
@@ -177,6 +177,7 @@ EXERFLY.LANG.en = {
     'burpee': { name: 'Burpee', short: 'A full-body move with no equipment: a squat, a push-up and a jump in one.',
       steps: ['Stand with your feet shoulder-width apart. Squat down and place your palms on the floor in front of your feet.', 'Shift your weight onto your hands and jump your feet back into a plank, body straight.', 'Do a push-up: lower your chest almost to the floor and press back up.', 'Jump your feet back towards your hands into a squat.', 'Jump up with your arms overhead and land softly with bent knees.'],
       mistakes: ['Hips sagging in the plank', 'Landing hard on straight legs', 'Going too fast and losing technique'] },
-    'treadmill-run': {"name": "Treadmill run", "short": "Steady running on a treadmill for endurance and calorie burn.", "steps": ["Start with 5 minutes of walking to warm up.", "Gradually raise the speed to an easy pace at which you can still talk.", "Land under your centre of mass with short, quick steps and bent elbows.", "Finish with 3–5 minutes of walking."], "mistakes": ["Holding the handrails", "Overstriding and heel striking", "Looking down at your feet"]}
+    'treadmill-run': {"name": "Treadmill run", "short": "Steady running on a treadmill for endurance and calorie burn.", "steps": ["Start with 5 minutes of walking to warm up.", "Gradually raise the speed to an easy pace at which you can still talk.", "Land under your centre of mass with short, quick steps and bent elbows.", "Finish with 3–5 minutes of walking."], "mistakes": ["Holding the handrails", "Overstriding and heel striking", "Looking down at your feet"]},
+    'stationary-bike': {"name": "Stationary bike", "short": "Steady pedalling for endurance and calorie burn, easy on the joints.", "steps": ["Set the saddle height: at the bottom of the stroke your leg is almost straight, with a slight bend in the knee.", "Sit upright, place the balls of your feet on the pedals and tighten the straps.", "Hold the handlebar: torso leaning slightly forward, back straight, shoulders down, elbows soft.", "Pedal smoothly at about 70–90 rpm: knees track straight, hips stay still, breathing stays even.", "Start and finish with 3–5 minutes at an easy pace."], "mistakes": ["Saddle too low or too high", "Hips rocking on the saddle", "Knees drifting outward", "Leaning your whole weight on the handlebar"]}
   }
 };

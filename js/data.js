@@ -12,15 +12,15 @@ window.EXERFLY = { LANG: {} };
 
 EXERFLY.MUSCLE_KEYS = ['chest', 'shoulders', 'biceps', 'triceps', 'forearms', 'abs', 'obliques', 'traps', 'lats', 'lower_back', 'glutes', 'quads', 'hamstrings', 'calves'];
 EXERFLY.GROUP_KEYS = ['legs', 'back', 'chest', 'shoulders', 'arms', 'core', 'fullbody', 'cardio'];
-EXERFLY.EQUIPMENT_KEYS = ['bodyweight', 'dumbbells', 'barbell', 'bench', 'bar', 'dips', 'machine', 'cable', 'rack', 'kettlebell', 'treadmill'];
+EXERFLY.EQUIPMENT_KEYS = ['bodyweight', 'dumbbells', 'barbell', 'bench', 'bar', 'dips', 'machine', 'cable', 'rack', 'kettlebell', 'treadmill', 'bike'];
 
 /* у каких упражнений есть кадр для карточки каталога: img/ex/<id>-m.webp и <id>-f.webp (рендер с 3D-моделей) */
-EXERFLY.THUMB_V = '20261228';   // менять, когда фото пересняты, — иначе браузер какое-то время показывает старые
-EXERFLY.THUMBS = ['squat', 'back-squat', 'deadlift', 'romanian-deadlift', 'lunge', 'bulgarian-split-squat', 'hip-thrust', 'leg-press', 'calf-raise', 'overhead-squat', 'pistol-squat', 'kettlebell-deadlift','pullup','lat-pulldown','barbell-row','dumbbell-row','back-extension','pushup','bench-press','incline-dumbbell-press','dumbbell-fly','dips','overhead-press','lateral-raise','face-pull','barbell-curl','hammer-curl','skull-crusher','triceps-pushdown','dumbbell-curl','plank','crunch','hanging-leg-raise','bicycle-crunch','clean-and-jerk','treadmill-run', 'burpee'];
+EXERFLY.THUMB_V = '20261229';   // менять, когда фото пересняты, — иначе браузер какое-то время показывает старые
+EXERFLY.THUMBS = ['squat', 'back-squat', 'deadlift', 'romanian-deadlift', 'lunge', 'bulgarian-split-squat', 'hip-thrust', 'leg-press', 'calf-raise', 'overhead-squat', 'pistol-squat', 'kettlebell-deadlift','pullup','lat-pulldown','barbell-row','dumbbell-row','back-extension','pushup','bench-press','incline-dumbbell-press','dumbbell-fly','dips','overhead-press','lateral-raise','face-pull','barbell-curl','hammer-curl','skull-crusher','triceps-pushdown','dumbbell-curl','plank','crunch','hanging-leg-raise','bicycle-crunch','clean-and-jerk','treadmill-run', 'burpee', 'stationary-bike'];
 /* у каких из них есть живой кадр (петля движения): img/ex/<id>-m.anim.webp — на компьютере при наведении, на телефоне пока карточка на экране */
 /* петли в виде видео MP4 (лёгкие, работают и в Safari): файлы img/ex/<id>-<m|f>-<dark|light>.mp4; если видео не запустилось — играет .anim.webp */
-EXERFLY.THUMB_VIDEOS = ['squat', 'back-squat', 'deadlift', 'romanian-deadlift', 'lunge', 'bulgarian-split-squat', 'hip-thrust', 'leg-press', 'calf-raise', 'overhead-squat', 'pistol-squat', 'kettlebell-deadlift', 'pullup', 'lat-pulldown', 'barbell-row', 'dumbbell-row', 'back-extension', 'pushup', 'bench-press', 'incline-dumbbell-press', 'dumbbell-fly', 'dips', 'overhead-press', 'lateral-raise', 'face-pull', 'barbell-curl', 'hammer-curl', 'skull-crusher', 'triceps-pushdown', 'dumbbell-curl', 'plank', 'crunch', 'hanging-leg-raise', 'bicycle-crunch', 'clean-and-jerk', 'treadmill-run', 'burpee'];
-EXERFLY.THUMB_ANIMS = ['squat', 'back-squat', 'deadlift', 'romanian-deadlift', 'lunge', 'bulgarian-split-squat', 'hip-thrust', 'leg-press', 'calf-raise', 'overhead-squat', 'pistol-squat', 'kettlebell-deadlift', 'pullup', 'lat-pulldown', 'barbell-row', 'dumbbell-row', 'back-extension', 'pushup', 'bench-press', 'incline-dumbbell-press', 'dumbbell-fly', 'dips', 'overhead-press', 'lateral-raise', 'face-pull', 'barbell-curl', 'hammer-curl', 'skull-crusher', 'triceps-pushdown', 'dumbbell-curl', 'plank', 'crunch', 'hanging-leg-raise', 'bicycle-crunch', 'clean-and-jerk', 'treadmill-run', 'burpee'];
+EXERFLY.THUMB_VIDEOS = ['squat', 'back-squat', 'deadlift', 'romanian-deadlift', 'lunge', 'bulgarian-split-squat', 'hip-thrust', 'leg-press', 'calf-raise', 'overhead-squat', 'pistol-squat', 'kettlebell-deadlift', 'pullup', 'lat-pulldown', 'barbell-row', 'dumbbell-row', 'back-extension', 'pushup', 'bench-press', 'incline-dumbbell-press', 'dumbbell-fly', 'dips', 'overhead-press', 'lateral-raise', 'face-pull', 'barbell-curl', 'hammer-curl', 'skull-crusher', 'triceps-pushdown', 'dumbbell-curl', 'plank', 'crunch', 'hanging-leg-raise', 'bicycle-crunch', 'clean-and-jerk', 'treadmill-run', 'burpee', 'stationary-bike'];
+EXERFLY.THUMB_ANIMS = ['squat', 'back-squat', 'deadlift', 'romanian-deadlift', 'lunge', 'bulgarian-split-squat', 'hip-thrust', 'leg-press', 'calf-raise', 'overhead-squat', 'pistol-squat', 'kettlebell-deadlift', 'pullup', 'lat-pulldown', 'barbell-row', 'dumbbell-row', 'back-extension', 'pushup', 'bench-press', 'incline-dumbbell-press', 'dumbbell-fly', 'dips', 'overhead-press', 'lateral-raise', 'face-pull', 'barbell-curl', 'hammer-curl', 'skull-crusher', 'triceps-pushdown', 'dumbbell-curl', 'plank', 'crunch', 'hanging-leg-raise', 'bicycle-crunch', 'clean-and-jerk', 'treadmill-run', 'burpee', 'stationary-bike'];
 
 EXERFLY.EXERCISES = [
   /* ---------- ноги и ягодицы ---------- */
@@ -150,7 +150,10 @@ EXERFLY.EXERCISES = [
   /* ---------- кардио ---------- */
   { id: 'treadmill-run', group: 'cardio', level: 1, equipment: ['treadmill'], sets: '1', reps: '20–30', repsType: 'min', rest: null,
     muscles: { primary: ['quads', 'hamstrings', 'glutes', 'calves'], secondary: ['abs'] },
-    model: { target: '0m 0.9m -0.05m', orbit: '115deg 74deg 5.8m', max: '10m', variants: [{ anim: 'treadmill_run', label: 'classic' }] } }
+    model: { target: '0m 0.9m -0.05m', orbit: '115deg 74deg 5.8m', max: '10m', variants: [{ anim: 'treadmill_run', label: 'classic' }] } },
+  { id: 'stationary-bike', group: 'cardio', level: 1, equipment: ['bike'], sets: '1', reps: '20–30', repsType: 'min', rest: null,
+    muscles: { primary: ['quads', 'glutes'], secondary: ['hamstrings', 'calves'] },
+    model: { phone: 1.25, desk: 1.12, target: '0m 0.85m 0.05m', orbit: '80deg 66deg 5m', max: '9m', variants: [{ anim: 'stationary_bike', label: 'classic' }] } }
 ];
 
 /* Дыхание в плеере: по каждой анимации — с какой доли петли (0…1) начинается фаза.
@@ -167,7 +170,7 @@ EXERFLY.BREATH = {
   bicycle_crunch: 's',
   clean_and_jerk: 'e0 i.18 e.236 i.35 e.44 i.55 e.72 i.86',
   burpee: 'i0 e.213 i.315 e.433 i.559 e.676 i.841',
-  treadmill_run: 's',
+  treadmill_run: 's', stationary_bike: 's',
   kettlebell_deadlift: 'e0 i.456',
   overhead_squat: 'i0 e.482',
   pistol_squat: 'e0 i.215 e.517 i.723',
